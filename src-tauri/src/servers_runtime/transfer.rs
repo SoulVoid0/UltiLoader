@@ -363,16 +363,21 @@ impl russh::client::Handler for CaptureHostKey {
 
     async fn check_server_key(
         &mut self,
-        server_public_key: &russh::keys::ssh_key::PublicKey,
+        server_key: &russh::keys::PublicKeyOrCertificate,
     ) -> std::result::Result<bool, Self::Error> {
         // SSH wire-format encoding of the public key → stable SHA-256 hex
         // fingerprint. `to_bytes` only fails on an encoding bug, not on
         // attacker input; treat a failure as "no fingerprint" so the caller's
-        // TOFU check rejects rather than silently trusting.
-        let fp = server_public_key
-            .to_bytes()
-            .ok()
-            .map(|bytes| host_key_fingerprint(&bytes));
+        // TOFU check rejects rather than silently trusting. A host
+        // certificate is not a pinned key the TOFU flow can remember, so it
+        // also yields no fingerprint and is rejected the same way.
+        let fp = match server_key {
+            russh::keys::PublicKeyOrCertificate::PublicKey { key, .. } => key
+                .to_bytes()
+                .ok()
+                .map(|bytes| host_key_fingerprint(&bytes)),
+            russh::keys::PublicKeyOrCertificate::Certificate(_) => None,
+        };
         if let Ok(mut slot) = self.captured_fp.lock() {
             *slot = fp;
         }

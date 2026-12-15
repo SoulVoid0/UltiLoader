@@ -136,7 +136,7 @@ sigstore-verify = "0.8.0"
 # `hashlink`; the reader calls `prepare`, never `prepare_cached`) and the
 # wasm32-unknown-unknown FFI crate (`sqlite-wasm-rs`).
 rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
-russh = { version = "0.61.2", default-features = false, features = ["aws-lc-rs", "flate2"] }
+russh = { version = "0.66.1", default-features = false, features = ["aws-lc-rs", "flate2"] }
 russh-sftp = "2.3.0"
 # Screenshot viewer: decode PNG + downscale to cached JPEG thumbnails/previews
 # (thumb::render_data_url). Desktop shortcuts: encode an instance's picture as a

@@ -50,6 +50,10 @@ ignore = [
   "RUSTSEC-2026-0370", # zvariant
   "RUSTSEC-2026-0371", # zbus_names
   "RUSTSEC-2026-0372", # zvariant_derive
+  # chrono (unmaintained 2026, "no safe upgrade"; not a vulnerability). Used
+  # directly for timestamps and via russh-sftp. Remove when a maintained
+  # successor is adopted across both.
+  "RUSTSEC-2026-0543", # chrono
   # ── Build-dependency-only quick-xml DoS (the "never ignore a vuln" exception) ──
   # Our RUNTIME quick-xml is pinned to >= 0.41.0 (patched — see Cargo.toml). These
   # two flag ONLY the copy pulled at BUILD time by `plist`
