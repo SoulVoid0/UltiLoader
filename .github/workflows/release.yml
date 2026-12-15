@@ -40,6 +40,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" dist/* \
+          # Not "latest": the launcher's updater reads releases/latest and must only see launcher-v* releases.
+          gh release create "${GITHUB_REF_NAME}" dist/* --latest=false \
             --title "UltiLoader core ${GITHUB_REF_NAME#core-v}" \
             --notes "Converter and ForgeCompat for Minecraft 1.21.1. See docs/COMPATIBILITY.md."
