@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8'
 
 const building = read('docs/BUILDING.md');
 const ci = read('.github/workflows/ci.yml');
-const release = read('.github/workflows/release.yml');
+const release = read('.github/workflows/release-launcher.yml');
 
 // The lines of one top-level job (`  <name>:` up to the next job).
 function jobBlock(workflow: string, job: string): string {

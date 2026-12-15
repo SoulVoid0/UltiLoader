@@ -34,7 +34,7 @@
 //      The map form puts the repo-root file at the resource root, without
 //      Tauri's `_up_` path mangling for paths outside src-tauri.
 //
-//   2. .github/workflows/release.yml, right after the "Generate SBOM" step:
+//   2. .github/workflows/release-launcher.yml, right after the "Generate SBOM" step:
 //        - name: Stage third-party notices
 //          shell: bash
 //          run: |

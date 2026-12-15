@@ -345,8 +345,11 @@ fn sniff(path: &Path) -> Sniffed {
 
 async fn find_forge_jars(mods: &Path) -> Result<Vec<PathBuf>> {
     let mut out = Vec::new();
-    let Ok(mut rd) = tokio::fs::read_dir(mods).await else {
-        return Ok(out);
+    let mut rd = match tokio::fs::read_dir(mods).await {
+        Ok(rd) => rd,
+        // No mods folder yet means there is nothing to convert.
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(Error::io(mods.display().to_string(), e)),
     };
     while let Some(entry) = rd
         .next_entry()
