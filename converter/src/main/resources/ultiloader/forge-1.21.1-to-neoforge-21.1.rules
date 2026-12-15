@@ -1,0 +1,64 @@
+# UltiLoader remap rules: Forge 1.21.1 (52.x) -> NeoForge 1.21.1 (21.1.x)
+#
+# Both loaders run Minecraft 1.21.1 on Mojang mappings, so only loader API
+# references need rewriting. Rules are applied in this order:
+#   1. redirect / fredirect  (matched against ORIGINAL Forge names)
+#   2. class                 (exact class renames, inner classes follow)
+#   3. package               (longest prefix wins)
+#
+# redirect  <forgeOwner> <name> <forgeDesc> <shimOwner> <shimName>
+#     An instance call becomes invokestatic shimOwner.shimName(receiver, args...).
+#     A static call becomes invokestatic shimOwner.shimName(args...).
+# enumvalue <forgeEnumDesc> <oldName> <newName>
+#     Renames an enum constant used inside annotations.
+# cancelable <forgeAnnotationDesc> <interface>
+#     Classes carrying the annotation get the interface added.
+
+package net/minecraftforge/eventbus/api/ net/neoforged/bus/api/
+package net/minecraftforge/api/distmarker/ net/neoforged/api/distmarker/
+package net/minecraftforge/forgespi/ net/neoforged/neoforgespi/
+package net/minecraftforge/fml/ net/neoforged/fml/
+package net/minecraftforge/ net/neoforged/neoforge/
+
+class net/minecraftforge/common/MinecraftForge net/neoforged/neoforge/common/NeoForge
+class net/minecraftforge/common/ForgeConfigSpec net/neoforged/neoforge/common/ModConfigSpec
+class net/minecraftforge/common/ForgeMod net/neoforged/neoforge/common/NeoForgeMod
+class net/minecraftforge/registries/RegistryObject net/neoforged/neoforge/registries/DeferredHolder
+class net/minecraftforge/fml/common/Mod$EventBusSubscriber net/neoforged/fml/common/EventBusSubscriber
+class net/minecraftforge/fml/javafmlmod/FMLJavaModLoadingContext dev/ultiloader/forgecompat/shim/FMLJavaModLoadingContext
+class net/minecraftforge/registries/IForgeRegistry dev/ultiloader/forgecompat/shim/IForgeRegistry
+class net/minecraftforge/registries/ForgeRegistries dev/ultiloader/forgecompat/shim/ForgeRegistries
+class net/minecraftforge/eventbus/api/Cancelable dev/ultiloader/forgecompat/shim/Cancelable
+class net/minecraftforge/fml/DistExecutor dev/ultiloader/forgecompat/shim/DistExecutor
+class net/minecraftforge/fml/IExtensionPoint$DisplayTest dev/ultiloader/forgecompat/shim/DisplayTest
+class net/minecraftforge/client/ConfigScreenHandler$ConfigScreenFactory dev/ultiloader/forgecompat/shim/ConfigScreenFactory
+class net/minecraftforge/event/TickEvent dev/ultiloader/forgecompat/shim/event/TickEvent
+
+# --- event bus ---------------------------------------------------------------
+redirect net/minecraftforge/eventbus/api/IEventBus post (Lnet/minecraftforge/eventbus/api/Event;)Z dev/ultiloader/forgecompat/shim/EventShims post
+redirect net/minecraftforge/eventbus/api/Event setCanceled (Z)V dev/ultiloader/forgecompat/shim/EventShims setCanceled
+redirect net/minecraftforge/eventbus/api/Event isCanceled ()Z dev/ultiloader/forgecompat/shim/EventShims isCanceled
+redirect net/minecraftforge/eventbus/api/Event isCancelable ()Z dev/ultiloader/forgecompat/shim/EventShims isCancelable
+redirect net/minecraftforge/eventbus/api/Event cancel ()V dev/ultiloader/forgecompat/shim/EventShims cancel
+enumvalue Lnet/minecraftforge/fml/common/Mod$EventBusSubscriber$Bus; FORGE GAME
+cancelable Lnet/minecraftforge/eventbus/api/Cancelable; net/neoforged/bus/api/ICancellableEvent
+
+# --- mod loading context / configs --------------------------------------------
+redirect net/minecraftforge/fml/ModLoadingContext getContainer ()Lnet/minecraftforge/fml/ModContainer; dev/ultiloader/forgecompat/shim/ContextShims getContainer
+redirect net/minecraftforge/fml/ModLoadingContext registerConfig (Lnet/minecraftforge/fml/config/ModConfig$Type;Lnet/minecraftforge/fml/config/IConfigSpec;)V dev/ultiloader/forgecompat/shim/ContextShims registerConfig
+redirect net/minecraftforge/fml/ModLoadingContext registerConfig (Lnet/minecraftforge/fml/config/ModConfig$Type;Lnet/minecraftforge/fml/config/IConfigSpec;Ljava/lang/String;)V dev/ultiloader/forgecompat/shim/ContextShims registerConfig
+
+# --- registries ---------------------------------------------------------------
+redirect net/minecraftforge/registries/DeferredRegister create (Lnet/minecraftforge/registries/IForgeRegistry;Ljava/lang/String;)Lnet/minecraftforge/registries/DeferredRegister; dev/ultiloader/forgecompat/shim/RegistryShims create
+redirect net/minecraftforge/registries/RegistryObject isPresent ()Z dev/ultiloader/forgecompat/shim/RegistryShims isPresent
+redirect net/minecraftforge/registries/RegistryObject ifPresent (Ljava/util/function/Consumer;)V dev/ultiloader/forgecompat/shim/RegistryShims ifPresent
+redirect net/minecraftforge/registries/RegistryObject orElse (Ljava/lang/Object;)Ljava/lang/Object; dev/ultiloader/forgecompat/shim/RegistryShims orElse
+redirect net/minecraftforge/registries/RegistryObject orElseGet (Ljava/util/function/Supplier;)Ljava/lang/Object; dev/ultiloader/forgecompat/shim/RegistryShims orElseGet
+redirect net/minecraftforge/registries/RegistryObject orElseThrow (Ljava/util/function/Supplier;)Ljava/lang/Object; dev/ultiloader/forgecompat/shim/RegistryShims orElseThrow
+redirect net/minecraftforge/registries/RegistryObject map (Ljava/util/function/Function;)Ljava/util/Optional; dev/ultiloader/forgecompat/shim/RegistryShims map
+redirect net/minecraftforge/registries/RegistryObject getHolder ()Ljava/util/Optional; dev/ultiloader/forgecompat/shim/RegistryShims getHolder
+redirect net/minecraftforge/registries/RegistryObject stream ()Ljava/util/stream/Stream; dev/ultiloader/forgecompat/shim/RegistryShims stream
+
+# --- extension points (DisplayTest is a no-op, config screens are bridged) ----
+redirect net/minecraftforge/fml/ModLoadingContext registerExtensionPoint (Ljava/lang/Class;Ljava/util/function/Supplier;)V dev/ultiloader/forgecompat/shim/ExtensionShims registerExtensionPoint
+redirect net/minecraftforge/fml/ModContainer registerExtensionPoint (Ljava/lang/Class;Ljava/util/function/Supplier;)V dev/ultiloader/forgecompat/shim/ExtensionShims registerExtensionPoint

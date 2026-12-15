@@ -1,0 +1,26 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.150'
+}
+
+base { archivesName = 'ultiloader-forgecompat' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neoforge_version
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+
+processResources {
+    def props = [version: project.version, neoforge_version: project.neoforge_version, minecraft_version: project.minecraft_version]
+    inputs.properties props
+    filesMatching('META-INF/neoforge.mods.toml') { expand props }
+}
+
+jar {
+    manifest.attributes('Implementation-Title': 'UltiLoader ForgeCompat', 'Implementation-Version': project.version)
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

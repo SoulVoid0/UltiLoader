@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "name": "UltiLoader",
+  "version": "0.1.0",
+  "minecraft": "1.21.1",
+  "base": { "loader": "neoforge", "version": "21.1.268" },
+  "components": [
+    { "id": "connector", "role": "fabric-and-quilt-runtime", "source": "modrinth", "project": "u58R1TMW", "version": "IITF0PRC", "versionNumber": "2.0.0-beta.17+1.21.1" },
+    { "id": "forgified-fabric-api", "role": "fabric-api-on-neoforge", "source": "modrinth", "project": "Aqlf1Shp", "version": "C4eskNuR", "versionNumber": "0.116.15+2.3.6+1.21.1" },
+    { "id": "ultiloader_forgecompat", "role": "forge-runtime-shims", "source": "github-release", "repo": "soulvoid0/UltiLoader", "tag": "core-v0.1.0", "asset": "ultiloader-forgecompat-0.1.0.jar" }
+  ],
+  "tools": [
+    { "id": "converter", "role": "forge-to-neoforge-converter", "source": "github-release", "repo": "soulvoid0/UltiLoader", "tag": "core-v0.1.0", "asset": "ultiloader-converter-0.1.0.jar", "javaVersion": 21 }
+  ]
+}

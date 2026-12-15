@@ -1,0 +1,4 @@
+allprojects {
+    group = 'dev.ultiloader'
+    version = project.ultiloader_version
+}

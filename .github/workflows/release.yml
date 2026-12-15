@@ -1,0 +1,39 @@
+name: release-core
+
+# Core releases (converter + ForgeCompat). Launcher releases use `launcher-v*`
+# tags on the lucerna-ultiloader branch and have their own workflow there.
+on:
+  push:
+    tags: ["core-v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Check tag matches project version
+        run: |
+          v=$(grep '^ultiloader_version=' gradle.properties | cut -d= -f2)
+          [ "core-v$v" = "${GITHUB_REF_NAME}" ] || { echo "tag ${GITHUB_REF_NAME} != core-v$v"; exit 1; }
+      - name: Build and test
+        run: ./gradlew build --console=plain
+      - name: Collect artifacts
+        run: |
+          mkdir dist
+          cp converter/build/libs/ultiloader-converter-*.jar forgecompat/build/libs/ultiloader-forgecompat-*.jar ultiloader.json dist/
+          cd dist && sha256sum * > SHA256SUMS && cat SHA256SUMS
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "${GITHUB_REF_NAME}" dist/* \
+            --title "UltiLoader core ${GITHUB_REF_NAME#core-v}" \
+            --notes "Converter and ForgeCompat for Minecraft 1.21.1. See docs/COMPATIBILITY.md."

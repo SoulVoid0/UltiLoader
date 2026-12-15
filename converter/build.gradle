@@ -1,0 +1,71 @@
+plugins {
+    id 'java'
+}
+
+evaluationDependsOn(':forgecompat')
+
+base { archivesName = 'ultiloader-converter' }
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+repositories {
+    mavenCentral()
+    maven { url = 'https://maven.neoforged.net/releases' }
+}
+
+configurations {
+    // The target loader's API surface, indexed at build time (see ApiIndex).
+    apiSurface { transitive = false }
+}
+
+dependencies {
+    implementation "org.ow2.asm:asm:${asm_version}"
+    implementation "org.ow2.asm:asm-tree:${asm_version}"
+    implementation "org.ow2.asm:asm-commons:${asm_version}"
+    apiSurface "net.neoforged:neoforge:${neoforge_version}:universal"
+    apiSurface "net.neoforged.fancymodloader:loader:${neoforge_loader_version}"
+    apiSurface "net.neoforged:bus:${neoforge_bus_version}"
+    apiSurface "net.neoforged:mergetool:2.0.0:api"
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.11.4'
+    testRuntimeOnly 'org.junit.platform:junit-platform-launcher'
+}
+
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8'; options.release = 21 }
+
+def indexDir = layout.buildDirectory.dir('generated/apiIndex')
+def compatJar = project(':forgecompat').tasks.named('jar')
+
+tasks.register('generateApiIndex', JavaExec) {
+    description = 'Indexes the NeoForge + ForgeCompat API that converted mods are checked against.'
+    dependsOn compileJava, compatJar
+    def out = indexDir.map { it.file('ultiloader/neoforge-21.1-api.idx.gz') }
+    inputs.files(configurations.apiSurface)
+    inputs.files(compatJar)
+    outputs.file(out)
+    classpath = sourceSets.main.output.classesDirs + configurations.runtimeClasspath
+    mainClass = 'dev.ultiloader.converter.ApiIndex'
+    doFirst {
+        args = [out.get().asFile.absolutePath] + configurations.apiSurface.files*.absolutePath +
+               compatJar.get().archiveFile.get().asFile.absolutePath
+    }
+}
+
+sourceSets.main.resources.srcDir(indexDir)
+processResources.dependsOn 'generateApiIndex'
+
+jar {
+    manifest.attributes('Main-Class': 'dev.ultiloader.converter.Main',
+                        'Implementation-Title': 'UltiLoader Converter',
+                        'Implementation-Version': project.version)
+    // Self-contained: the launcher runs it with `java -jar`.
+    from { configurations.runtimeClasspath.collect { zipTree(it) } } {
+        exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/MANIFEST.MF', 'module-info.class', 'META-INF/versions/**'
+    }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}
+
+test {
+    useJUnitPlatform()
+}

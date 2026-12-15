@@ -1,0 +1,27 @@
+modLoader = "javafml"
+loaderVersion = "[1,)"
+license = "AGPL-3.0-only"
+issueTrackerURL = "https://github.com/soulvoid0/UltiLoader/issues"
+
+[[mods]]
+modId = "ultiloader_forgecompat"
+version = "${version}"
+displayName = "UltiLoader Forge Compatibility"
+authors = "UltiLoader contributors"
+description = '''
+Runtime shims that let Forge 1.21.1 mods, converted by UltiLoader, run on NeoForge.
+'''
+
+[[dependencies.ultiloader_forgecompat]]
+modId = "neoforge"
+type = "required"
+versionRange = "[${neoforge_version},)"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.ultiloader_forgecompat]]
+modId = "minecraft"
+type = "required"
+versionRange = "[${minecraft_version}]"
+ordering = "NONE"
+side = "BOTH"
