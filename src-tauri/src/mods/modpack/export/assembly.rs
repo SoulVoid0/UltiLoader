@@ -43,7 +43,7 @@ pub async fn resolve_download_url(
                 format!("https://api.modrinth.com/v2/project/{project_id}/version/{version_id}");
             let resp = crate::network::request::get(
                 &url,
-                &[("user-agent", "AntonBabchenko/Lucerna")],
+                &[("user-agent", "soulvoid0/UltiLoader")],
                 "modpacks",
             )
             .await

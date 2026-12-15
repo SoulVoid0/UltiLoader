@@ -100,6 +100,11 @@ pub async fn launch_instance(
     // Gate accounts Minecraft can't actually play with (e.g. an offline name it
     // rejects, like Cyrillic) — see ensure_account_launchable for the rationale.
     crate::accounts::ops::ensure_account_launchable(&account)?;
+    // UltiLoader instances: repair components and convert Forge jars added since
+    // the last launch. A no-op for every other instance.
+    let instance_dir = crate::paths::instance_dir(&app, &instance_id)
+        .map_err(|e| crate::error::Error::io("<instance_dir>", e))?;
+    crate::ultiloader::prepare_for_launch(&app, &instance_dir).await?;
     let pid = crate::launch::start(
         &instance,
         &effective_id,
@@ -1040,4 +1045,33 @@ mod addon_folder_tests {
             other => panic!("unexpected: {other:?}"),
         }
     }
+}
+
+/// Turn a NeoForge 1.21.1 instance into an UltiLoader instance (Fabric, Quilt,
+/// Forge and NeoForge mods together) and install its components.
+#[tauri::command]
+#[specta::specta]
+pub async fn ultiloader_enable(
+    app: tauri::AppHandle,
+    instance_id: String,
+) -> Result<(), crate::error::Error> {
+    crate::data_root::reject_if_root_unusable(&app)?;
+    let json_path = crate::paths::instance_json(&app, &instance_id)
+        .map_err(|e| crate::error::Error::io("<instance_json>", e))?;
+    let instance = crate::instances::store::read_instance_json(&json_path)?;
+    let dir = crate::paths::instance_dir(&app, &instance_id)
+        .map_err(|e| crate::error::Error::io("<instance_dir>", e))?;
+    crate::ultiloader::enable(&dir, &instance).await
+}
+
+/// The UltiLoader state of an instance and each mod jar's verdict.
+#[tauri::command]
+#[specta::specta]
+pub async fn ultiloader_status(
+    app: tauri::AppHandle,
+    instance_id: String,
+) -> Result<crate::ultiloader::UltiStatus, crate::error::Error> {
+    let dir = crate::paths::instance_dir(&app, &instance_id)
+        .map_err(|e| crate::error::Error::io("<instance_dir>", e))?;
+    crate::ultiloader::status(&dir).await
 }

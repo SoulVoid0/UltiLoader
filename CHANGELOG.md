@@ -21,6 +21,18 @@ behaviour is worth knowing, it is stated as a property of the feature under
 
 ## [Unreleased]
 
+### Added
+
+- **UltiLoader instances.** A new NeoForge 1.21.1 instance can be created with
+  "Use UltiLoader", which runs Fabric, Quilt, Forge and NeoForge mods together.
+  Sinytra Connector, Forgified Fabric API and UltiLoader ForgeCompat are
+  installed and repaired automatically, each pinned to a version and a digest.
+  Forge mods are converted to NeoForge before each launch by the UltiLoader
+  converter; the original jar is kept in `mods/.ultiloader/originals/` and the
+  conversion report in `mods/.ultiloader/reports/`. Mods for other Minecraft
+  versions are not supported and are moved out of the way instead of crashing
+  the game.
+
 ### Fixed
 
 - **A modpack moved off its Minecraft version can be put back from the migration

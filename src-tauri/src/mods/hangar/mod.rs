@@ -14,7 +14,7 @@ use crate::error::Error;
 use crate::mods::platform::*;
 
 const BASE_DEFAULT: &str = "https://hangar.papermc.io";
-const UA: &str = "AntonBabchenko/Lucerna (github.com/AntonBabchenko/Lucerna)";
+const UA: &str = "soulvoid0/UltiLoader (github.com/soulvoid0/UltiLoader)";
 /// Cap on `/api/v1/projects` `limit` (live-verified 2026-07-09: limit=30 is
 /// honored as 30; limit=100 clamps to 50). The shared browser UI offers page
 /// sizes up to 100, so a larger request fans out into back-to-back windows of

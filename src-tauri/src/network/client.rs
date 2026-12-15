@@ -22,7 +22,7 @@ const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 fn build_client_with(read_timeout: Option<Duration>) -> reqwest::Client {
     let version = env!("CARGO_PKG_VERSION");
-    let user_agent = format!("Lucerna/{version} (+https://github.com/AntonBabchenko/Lucerna)");
+    let user_agent = format!("Lucerna/{version} (+https://github.com/soulvoid0/UltiLoader)");
     let builder = reqwest::Client::builder()
         .user_agent(user_agent)
         .connect_timeout(CONNECT_TIMEOUT);
@@ -100,7 +100,7 @@ mod tests {
     #[test]
     fn user_agent_built_with_package_version() {
         let v = env!("CARGO_PKG_VERSION");
-        let expected = format!("Lucerna/{v} (+https://github.com/AntonBabchenko/Lucerna)");
+        let expected = format!("Lucerna/{v} (+https://github.com/soulvoid0/UltiLoader)");
         assert!(expected.starts_with("Lucerna/"));
         assert!(expected.contains(v));
     }

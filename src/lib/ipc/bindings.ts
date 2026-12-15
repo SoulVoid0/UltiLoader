@@ -132,6 +132,13 @@ export const commands = {
 	game_closed_confirmed?: boolean,
 } | null) => typedError<number, Error>(__TAURI_INVOKE("launch_instance", { instanceId, quickPlay, options })),
 	/**
+	 *  Turn a NeoForge 1.21.1 instance into an UltiLoader instance (Fabric, Quilt,
+	 *  Forge and NeoForge mods together) and install its components.
+	 */
+	ultiloaderEnable: (instanceId: string) => typedError<null, Error>(__TAURI_INVOKE("ultiloader_enable", { instanceId })),
+	/**  The UltiLoader state of an instance and each mod jar's verdict. */
+	ultiloaderStatus: (instanceId: string) => typedError<UltiStatus, Error>(__TAURI_INVOKE("ultiloader_status", { instanceId })),
+	/**
 	 *  Whether this instance's installed version supports MC 1.20+ Quick Play.
 	 *  Honest signal: parses the effective version JSON and checks for a
 	 *  quick-play feature-gated game arg (robust across release/snapshot/loader).
@@ -9602,6 +9609,24 @@ export type TrayQuitRefused = {
  *  validation question — same shape as `ModsAuthKind` in `error.rs`.
  */
 export type UiErrorLevel = "error" | "warn";
+
+/**  One jar's state in an UltiLoader instance, for the UI. */
+export type UltiJar = {
+	fileName: string,
+	/**  `neoforge`, `fabric`, `quilt`, `forge`, `legacy_forge` or `unknown`. */
+	loader: string,
+	/**  `native`, `via_connector`, `converted`, `converted_partial` or `unsupported`. */
+	verdict: string,
+	/**  Loader APIs the converted mod references that have no NeoForge equivalent yet. */
+	unresolved: string[],
+	problems: string[],
+};
+
+export type UltiStatus = {
+	enabled: boolean,
+	coreVersion: string | null,
+	jars: UltiJar[],
+};
 
 /**
  *  `token` undoes the whole batch; `items` are the mods it removed, in the

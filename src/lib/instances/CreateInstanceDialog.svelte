@@ -52,6 +52,9 @@
   let draftMc = $state('');
   let draftLoader = $state<LoaderKind>('vanilla');
   let draftLoaderVersion = $state<string | null>(null);
+  // UltiLoader (Fabric + Quilt + Forge + NeoForge mods together) is offered for NeoForge 1.21.1 only.
+  let useUltiLoader = $state(false);
+  const ultiLoaderEligible = $derived(draftLoader === 'neoforge' && draftMc === '1.21.1');
   // Guards a double-clicked Create from spawning two instances (the reason stays
   // satisfied across the await, so only a busy flag stops re-entry).
   let createPending = $state(false);
@@ -168,6 +171,14 @@
           failure,
         ]);
       }
+      if (useUltiLoader && ultiLoaderEligible) {
+        const ulti = await commands.ultiloaderEnable(result.data.id);
+        if (ulti.status !== 'ok') {
+          pushWarning(get(t)('instance.manage.ultiloaderFailed', { name: result.data.name }), [
+            instanceIpcErrorMessage(ulti.error),
+          ]);
+        }
+      }
       onCreated(result.data.id);
       onClose();
     } finally {
@@ -227,6 +238,18 @@
   {/if}
 
   <LoaderPicker mc={draftMc} bind:loader={draftLoader} bind:loaderVersion={draftLoaderVersion} />
+  {#if ultiLoaderEligible}
+    <label
+      class="mt-2 flex items-start gap-2 text-xs text-secondary"
+      data-testid="create-ultiloader"
+    >
+      <input type="checkbox" class="mt-0.5" bind:checked={useUltiLoader} />
+      <span>
+        <span class="text-primary">{$t('instance.manage.ultiloaderLabel')}</span><br />
+        {$t('instance.manage.ultiloaderHint')}
+      </span>
+    </label>
+  {/if}
 
   <label for="create-memory" class="mt-3 mb-1 block text-xs text-secondary">
     {$t('instance.manage.memoryLabel', { value: formatHeapLabel($t, createHeapMb) })}

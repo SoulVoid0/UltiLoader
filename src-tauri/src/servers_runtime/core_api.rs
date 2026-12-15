@@ -6,7 +6,7 @@
 use crate::error::{Error, Result};
 
 /// Identifies the launcher software with a contact URL, as PaperMC/PurpurMC ask.
-const UA: &str = "AntonBabchenko/Lucerna (github.com/AntonBabchenko/Lucerna)";
+const UA: &str = "soulvoid0/UltiLoader (github.com/soulvoid0/UltiLoader)";
 
 /// GET `url` and decode the JSON body into `T`. `loader` (e.g. `"paper"`) and
 /// `mc` are only used to enrich the `ServerJarUnavailable` error; a 404 becomes

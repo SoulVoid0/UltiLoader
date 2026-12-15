@@ -40,6 +40,7 @@ pub mod tasks;
 /// they avoid). Public so the `tests/` integration binaries can call `scope`.
 pub mod test_seam;
 pub mod tray;
+pub mod ultiloader;
 pub mod uninstall_cleanup;
 pub mod update;
 pub mod url_scheme_retire;
@@ -95,6 +96,8 @@ pub fn specta_builder() -> Builder<tauri::Wry> {
             commands::install_version,
             commands::install_instance,
             commands::launch_instance,
+            commands::ultiloader_enable,
+            commands::ultiloader_status,
             commands::instance_quick_play_support,
             commands::stop_instance,
             commands::list_log_files,

@@ -1,6 +1,19 @@
-# Lucerna
+# Lucerna — UltiLoader edition
 
-[![CI](https://github.com/AntonBabchenko/Lucerna/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/AntonBabchenko/Lucerna/actions/workflows/ci.yml?query=branch%3Amain)
+> This is a fork of [Lucerna](https://github.com/AntonBabchenko/Lucerna) (v0.29.0, GPL-3.0) that adds
+> **[UltiLoader](https://github.com/soulvoid0/UltiLoader)**: Fabric, Quilt, Forge and NeoForge mods together in one
+> Minecraft 1.21.1 instance. It installs as **Lucerna UltiLoader**, beside (not over) upstream Lucerna, and updates
+> from this repository's `launcher-v*` releases. Everything below is upstream Lucerna's documentation.
+>
+> **Using UltiLoader:** New instance, pick NeoForge and Minecraft 1.21.1, tick *Use UltiLoader*. Add mods for any of the
+> four loaders (in Browse, choose that loader in the filter, or drop jars into the mods folder). Forge mods are converted
+> to NeoForge the next time you press Play; each conversion's report is in `mods/.ultiloader/reports/`.
+>
+> **Fork notes:** the branch starts from a snapshot of upstream v0.29.0 (the UltiLoader repository uses Git's SHA-256
+> format, which cannot hold upstream's SHA-1 history). Release builds need your own `LUCERNA_MS_CLIENT_ID` (an Azure
+> app ID approved for Minecraft sign-in) for Microsoft accounts; without it, offline play works and a CurseForge key can
+> be entered in Settings.
+
 
 > **NOT AN OFFICIAL MINECRAFT PRODUCT. NOT APPROVED BY OR ASSOCIATED WITH MOJANG OR MICROSOFT.**
 

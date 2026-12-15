@@ -21,6 +21,18 @@
 
 ## [Unreleased]
 
+### Добавлено
+
+- **Профили UltiLoader.** Новый профиль NeoForge 1.21.1 можно создать с
+  параметром «Использовать UltiLoader»: моды Fabric, Quilt, Forge и NeoForge
+  работают в нём вместе. Sinytra Connector, Forgified Fabric API и UltiLoader
+  ForgeCompat устанавливаются и восстанавливаются автоматически, каждый закреплён
+  за версией и контрольной суммой. Моды Forge перед каждым запуском
+  конвертируются в NeoForge конвертером UltiLoader; исходный jar сохраняется в
+  `mods/.ultiloader/originals/`, а отчёт о конвертации — в
+  `mods/.ultiloader/reports/`. Моды для других версий Minecraft не
+  поддерживаются и убираются в сторону, чтобы не ронять игру.
+
 ### Исправлено
 
 - **Сборку, которую увели с её версии Minecraft, можно вернуть из плана

@@ -97,13 +97,10 @@ pub(crate) async fn fetch_modrinth_mrpack(
     version_id: &str,
 ) -> Result<Vec<u8>, Error> {
     let url = format!("{base}/v2/project/{project_id}/version/{version_id}");
-    let resp = crate::network::request::get(
-        &url,
-        &[("user-agent", "AntonBabchenko/Lucerna")],
-        "modpacks",
-    )
-    .await
-    .map_err(|e| Error::mods_network(url.clone(), e))?;
+    let resp =
+        crate::network::request::get(&url, &[("user-agent", "soulvoid0/UltiLoader")], "modpacks")
+            .await
+            .map_err(|e| Error::mods_network(url.clone(), e))?;
     if !(200..300).contains(&resp.status) {
         return Err(Error::mods_http_status(url, resp.status));
     }

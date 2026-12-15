@@ -302,6 +302,9 @@
     "manage": {
       "iconDownloadNeeded": "Download needed",
       "createHeading": "New instance",
+      "ultiloaderLabel": "Use UltiLoader",
+      "ultiloaderHint": "Run Fabric, Quilt, Forge and NeoForge mods together in this instance. Forge mods are converted when you launch.",
+      "ultiloaderFailed": "{name} was created, but UltiLoader could not be set up",
       "nameLabel": "Name",
       "nameCounter": "{count}/{max}",
       "folderLabel": "Folder",

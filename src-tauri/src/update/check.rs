@@ -8,7 +8,7 @@ use serde::Deserialize;
 /// `releases/latest` already excludes prereleases (the `-rc` tags), so
 /// no extra filtering is needed here.
 pub const RELEASES_LATEST_URL: &str =
-    "https://api.github.com/repos/AntonBabchenko/Lucerna/releases/latest";
+    "https://api.github.com/repos/soulvoid0/UltiLoader/releases/latest";
 
 #[derive(Debug, Deserialize)]
 struct GhRelease {
@@ -71,7 +71,7 @@ fn is_bare_filename(name: &str) -> bool {
 fn build_update_info(rel: GhRelease, current: &str) -> Result<UpdateInfo> {
     let latest = rel
         .tag_name
-        .strip_prefix('v')
+        .strip_prefix("launcher-v")
         .unwrap_or(&rel.tag_name)
         .to_string();
     let available = is_newer(&latest, current);
@@ -187,8 +187,8 @@ mod tests {
 
     fn sample_release() -> GhRelease {
         GhRelease {
-            tag_name: "v0.9.1".into(),
-            html_url: "https://github.com/AntonBabchenko/Lucerna/releases/tag/v0.9.1".into(),
+            tag_name: "launcher-v0.9.1".into(),
+            html_url: "https://github.com/soulvoid0/UltiLoader/releases/tag/launcher-v0.9.1".into(),
             assets: vec![
                 GhAsset {
                     name: "Lucerna_0.9.1_x64-setup.exe".into(),
@@ -221,7 +221,7 @@ mod tests {
         assert!(info.available);
         assert_eq!(
             info.release_url,
-            "https://github.com/AntonBabchenko/Lucerna/releases/tag/v0.9.1"
+            "https://github.com/soulvoid0/UltiLoader/releases/tag/launcher-v0.9.1"
         );
     }
 
@@ -305,8 +305,8 @@ mod tests {
 
     fn sample_release_appimage() -> GhRelease {
         GhRelease {
-            tag_name: "v0.9.1".into(),
-            html_url: "https://github.com/AntonBabchenko/Lucerna/releases/tag/v0.9.1".into(),
+            tag_name: "launcher-v0.9.1".into(),
+            html_url: "https://github.com/soulvoid0/UltiLoader/releases/tag/launcher-v0.9.1".into(),
             assets: vec![
                 GhAsset {
                     name: "Lucerna_0.9.1_amd64.AppImage".into(),

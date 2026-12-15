@@ -302,6 +302,9 @@
     "manage": {
       "iconDownloadNeeded": "Требуется загрузка",
       "createHeading": "Новый профиль",
+      "ultiloaderLabel": "Использовать UltiLoader",
+      "ultiloaderHint": "Моды Fabric, Quilt, Forge и NeoForge вместе в одном профиле. Моды Forge конвертируются при запуске.",
+      "ultiloaderFailed": "Профиль {name} создан, но UltiLoader настроить не удалось",
       "nameLabel": "Имя",
       "nameCounter": "{count}/{max}",
       "folderLabel": "Папка",

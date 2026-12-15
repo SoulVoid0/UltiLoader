@@ -12,7 +12,7 @@ use crate::error::Error;
 use crate::mods::modpack::schema::*;
 use crate::mods::platform::LoaderKind;
 
-const UA: &str = "AntonBabchenko/Lucerna (github.com/AntonBabchenko/Lucerna)";
+const UA: &str = "soulvoid0/UltiLoader (github.com/soulvoid0/UltiLoader)";
 
 #[derive(Debug, Deserialize)]
 struct MrSearch {

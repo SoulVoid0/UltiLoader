@@ -56,6 +56,16 @@ const COSIGN_ISSUER: &str = "https://token.actions.githubusercontent.com";
 /// to the exact release-tag SAN (sigstore-verify 0.8 has no regex
 /// matcher), so a binary signed by any other workflow/tag is rejected.
 pub fn verify_cosign(installer_bytes: &[u8], bundle_path: &Path, version: &str) -> Result<()> {
+    verify_cosign_as(installer_bytes, bundle_path, &release_identity(version))
+}
+
+/// The certificate SAN a genuine release of THIS build's line carries: the
+/// UltiLoader repository's launcher release workflow, at the `launcher-v<version>` tag.
+fn release_identity(version: &str) -> String {
+    format!("https://github.com/soulvoid0/UltiLoader/.github/workflows/release-launcher.yml@refs/tags/launcher-v{version}")
+}
+
+fn verify_cosign_as(installer_bytes: &[u8], bundle_path: &Path, identity: &str) -> Result<()> {
     let trusted_root = TrustedRoot::from_json(SIGSTORE_PRODUCTION_TRUSTED_ROOT).map_err(|e| {
         Error::UpdateVerificationFailed {
             details: format!("trust root: {e}"),
@@ -68,11 +78,8 @@ pub fn verify_cosign(installer_bytes: &[u8], bundle_path: &Path, version: &str) 
         details: format!("parse bundle: {e}"),
     })?;
 
-    let identity = format!(
-        "https://github.com/AntonBabchenko/Lucerna/.github/workflows/release.yml@refs/tags/v{version}"
-    );
     let policy = VerificationPolicy::default()
-        .require_identity(identity)
+        .require_identity(identity.to_string())
         .require_issuer(COSIGN_ISSUER);
 
     let result = verify(installer_bytes, &bundle, &policy, &trusted_root).map_err(|e| {
@@ -139,8 +146,23 @@ mod tests {
     fn verify_cosign_accepts_good_bundle() {
         let base = fixture_dir();
         let bytes = std::fs::read(base.join("good-blob")).unwrap();
-        let r = verify_cosign(&bytes, &base.join("good.cosign.bundle"), "0.9.0");
+        // The fixture is a real upstream Lucerna 0.9.0 signature: it proves the
+        // cryptographic path works, under the identity that signed it.
+        let upstream = "https://github.com/AntonBabchenko/Lucerna/.github/workflows/release.yml@refs/tags/v0.9.0";
+        let r = verify_cosign_as(&bytes, &base.join("good.cosign.bundle"), upstream);
         assert!(r.is_ok(), "good bundle should verify: {r:?}");
+    }
+
+    #[test]
+    fn verify_cosign_rejects_upstream_signed_installer() {
+        // This fork must never install an upstream Lucerna build over itself.
+        let base = fixture_dir();
+        let bytes = std::fs::read(base.join("good-blob")).unwrap();
+        let r = verify_cosign(&bytes, &base.join("good.cosign.bundle"), "0.9.0");
+        assert!(
+            r.is_err(),
+            "an upstream-signed bundle must not verify as a fork release"
+        );
     }
 
     #[test]

@@ -10,7 +10,7 @@ use serde::Deserialize;
 
 use crate::error::Error;
 
-const UA: &str = "AntonBabchenko/Lucerna (github.com/AntonBabchenko/Lucerna)";
+const UA: &str = "soulvoid0/UltiLoader (github.com/soulvoid0/UltiLoader)";
 
 // ---- response shapes --------------------------------------------------------
 

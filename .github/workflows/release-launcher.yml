@@ -12,7 +12,7 @@ name: Release
 # SHA256SUMS for all platforms.
 on:
   push:
-    tags: ["v*"]
+    tags: ["launcher-v*"]
 
 # Least-privilege default: the matrix `build` job only checks out the repo and
 # uploads workflow artifacts (no repo write needed), so the workflow default is
@@ -33,7 +33,14 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
 
       - name: Install pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2  # v4.0.0
@@ -200,7 +207,14 @@ jobs:
       TAG: ${{ github.ref_name }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
 
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9  # stable @ 2026-05-23
@@ -211,7 +225,7 @@ jobs:
         shell: bash
         run: |
           set -e
-          base="${TAG#v}"            # strip leading v
+          base="${TAG#launcher-v}"   # strip the launcher-v prefix
           base="${base%%-rc.*}"      # strip -rc.N suffix
           conf_version=$(grep -m1 '"version"' src-tauri/tauri.conf.json | sed -E 's/.*"version"[[:space:]]*:[[:space:]]*"([^"]+)".*/\1/')
           if [ "$conf_version" != "$base" ]; then
@@ -278,7 +292,9 @@ jobs:
         shell: bash
         run: |
           cat > notes.md <<'NOTES'
-          Lucerna ${APP_VERSION}.
+          Lucerna UltiLoader ${APP_VERSION}: the Lucerna launcher with UltiLoader
+          (Fabric, Quilt, Forge and NeoForge mods together on Minecraft 1.21.1).
+          Based on Lucerna by AntonBabchenko (GPL-3.0).
 
           See CHANGELOG.md for the full feature list (in Russian:
           src/lib/changelog/locales/ru.md). This release ships
@@ -293,7 +309,7 @@ jobs:
           ```
           cosign verify-blob \
             --bundle <artifact>.cosign.bundle \
-            --certificate-identity-regexp 'https://github.com/AntonBabchenko/Lucerna/.github/workflows/release.yml@.*' \
+            --certificate-identity-regexp 'https://github.com/soulvoid0/UltiLoader/.github/workflows/release-launcher.yml@.*' \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com \
             <artifact>
           ```
@@ -308,7 +324,7 @@ jobs:
           SmartScreen may warn on first run; click "More info" → "Run
           anyway". The macOS `.dmg` is Universal2 and only **ad-hoc**-signed,
           so Gatekeeper quarantines a freshly downloaded copy — clear it with
-          `xattr -dr com.apple.quarantine /Applications/Lucerna.app`, or
+          `xattr -dr com.apple.quarantine "/Applications/Lucerna UltiLoader.app"`, or
           right-click → Open on first launch. Verify any artifact with cosign
           and SHA256SUMS above. See docs/SECURITY.md.
           NOTES
@@ -322,7 +338,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -e
-          args=("$TAG" --title "Lucerna $TAG" --notes-file notes.md)
+          args=("$TAG" --title "Lucerna UltiLoader ${TAG#launcher-v}" --notes-file notes.md --latest)
           case "$TAG" in *-rc.*) args+=(--prerelease);; esac
           for f in dist/*; do args+=("$f"); done
           gh release create "${args[@]}"

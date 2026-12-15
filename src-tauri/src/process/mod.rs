@@ -14,6 +14,41 @@ use std::path::{Path, PathBuf};
 /// `Error::ForgePatcherFailed`. Every Forge/NeoForge install processor that
 /// runs on Java routes through here (`forge::patcher::run_processor`); see
 /// `docs/PRINCIPLES.md` Appendix A.
+/// Run the UltiLoader converter: `java -jar <converter.jar> <args...>`, wait for
+/// it, and return its exit code and stdout (a JSON report). Exit 0 = converted,
+/// 3 = the mod cannot run on UltiLoader; anything else is a failure the caller
+/// reports. See `docs/PRINCIPLES.md` Appendix A and `ultiloader::prepare_for_launch`.
+pub async fn run_ultiloader_converter(
+    java_bin: &Path,
+    converter_jar: &Path,
+    args: &[String],
+) -> Result<(i32, String)> {
+    let exe = crate::java::path::console_exe(java_bin);
+    let mut cmd = tokio::process::Command::new(&exe);
+    #[cfg(windows)]
+    {
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        cmd.creation_flags(CREATE_NO_WINDOW);
+    }
+    cmd.arg("-jar").arg(converter_jar);
+    cmd.args(args);
+    crate::diag!("process: spawning {} (ultiloader converter)", exe.display());
+    let output = cmd.output().await.map_err(|e| {
+        Error::io(
+            converter_jar.display().to_string(),
+            format!("spawn java: {e}"),
+        )
+    })?;
+    // A signal-killed JVM has no exit code; -1 is reported as a failure by the caller.
+    let code = output.status.code().unwrap_or(-1);
+    let stdout = String::from_utf8_lossy(&output.stdout).into_owned();
+    if code != 0 && code != 3 {
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        return Ok((code, format!("{} {}", stdout.trim(), stderr.trim())));
+    }
+    Ok((code, stdout))
+}
+
 pub async fn run_java_processor(
     java_bin: &Path,
     classpath: &[PathBuf],

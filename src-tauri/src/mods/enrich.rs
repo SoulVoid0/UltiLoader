@@ -18,7 +18,7 @@ use crate::instances::schema::LoaderKind;
 use crate::mods::installed;
 use crate::mods::platform::{InstalledMod, ModSource, ResolvedIdentity, VersionRef};
 
-const UA: &str = "AntonBabchenko/Lucerna (github.com/AntonBabchenko/Lucerna)";
+const UA: &str = "soulvoid0/UltiLoader (github.com/soulvoid0/UltiLoader)";
 
 /// CurseForge file fingerprint: MurmurHash2 (32-bit, seed 1) over the
 /// file bytes with the whitespace bytes 0x09, 0x0a, 0x0d, 0x20 removed,

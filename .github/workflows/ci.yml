@@ -13,9 +13,9 @@ name: CI
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [lucerna-ultiloader]
   pull_request:
-    branches: [main]
+    branches: [lucerna-ultiloader]
 
 # Least-privilege default: every job only reads the repo unless it opts into
 # more. No job here writes to the repo, comments on PRs, or publishes packages,
@@ -41,9 +41,14 @@ jobs:
       bundle: ${{ steps.classify.outputs.bundle }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
-        with:
-          fetch-depth: 0
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Classify changed paths
         id: classify
         run: |
@@ -83,7 +88,14 @@ jobs:
     if: ${{ needs.changes.outputs.rust == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install Tauri Linux deps
         run: |
           sudo apt-get update
@@ -123,7 +135,14 @@ jobs:
     if: ${{ needs.changes.outputs.rust == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9  # stable @ 2026-05-23
         with:
@@ -143,7 +162,14 @@ jobs:
     if: ${{ needs.changes.outputs.bundle == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       # No rustfmt component: the fmt --check gate runs on the ubuntu leg only.
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9  # stable @ 2026-05-23
@@ -189,7 +215,14 @@ jobs:
     if: ${{ needs.changes.outputs.bundle == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2  # v4.0.0
       - name: Install Node
@@ -238,7 +271,14 @@ jobs:
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2  # v4.0.0
       - name: Install Node
@@ -272,7 +312,14 @@ jobs:
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2  # v4.0.0
       - name: Install Node
@@ -305,7 +352,14 @@ jobs:
     # Cheap (~20s) and cross-cutting — left ungated so it runs on every PR.
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2  # v4.0.0
       - name: Install Node
@@ -331,7 +385,14 @@ jobs:
     if: ${{ needs.changes.outputs.frontend == 'true' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install pnpm
         uses: pnpm/action-setup@fe02b34f77f8bc703788d5817da081398fad5dd2  # v4.0.0
       - name: Install Node
@@ -356,7 +417,14 @@ jobs:
     if: ${{ github.event_name != 'pull_request' }}
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install Tauri Linux deps
         run: |
           sudo apt-get update
@@ -397,7 +465,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683  # v4.2.2
+        # actions/checkout cannot fetch SHA-256 object-format repositories
+        # (this repository is one), so clone with git directly.
+        shell: bash
+        run: |
+          git init --object-format=sha256 .
+          git remote add origin "https://github.com/${GITHUB_REPOSITORY}.git"
+          git fetch origin "${GITHUB_REF}"
+          git checkout --detach FETCH_HEAD
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@3c5f7ea28cd621ae0bf5283f0e981fb97b8a7af9  # stable @ 2026-05-23
         with:
