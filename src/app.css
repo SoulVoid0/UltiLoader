@@ -1,0 +1,850 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Surfaces */
+  --bg-base: 250 250 250; /* neutral-50 */
+  --bg-surface: 255 255 255; /* white */
+  --bg-subtle: 245 245 245; /* neutral-100 */
+  --bg-muted: 229 229 229; /* neutral-200 */
+  /* Segmented control: a recessed track and the chosen segment's raised thumb.
+     Named, because no existing pair is recessed-then-raised in both themes. */
+  --control-track: 229 229 229; /* neutral-200 */
+  --control-thumb: 255 255 255; /* white */
+  /* Text */
+  --text-primary: 23 23 23; /* neutral-900 */
+  --text-secondary: 64 64 64; /* neutral-700 */
+  /* A row under the pointer paints --bg-subtle, so muted text must clear AA
+     there too, not only on the card: neutral-500 (115) was 4.35:1 on 245.
+     107 is 4.89:1 on a hovered row, 5.11 on the page, 5.33 on white
+     (tests/intent/design-tokens.test.ts holds every text token on all three). */
+  --text-muted: 107 107 107;
+  /* Was neutral-400 (163) — that is ~2.5:1 on white and fails WCAG AA for the
+     informative hints / axis labels that also reach for this token. It moves
+     with --text-muted (same value, same reason). Real input placeholders are
+     styled from the same token; a *stronger* contrast placeholder is fine. */
+  --text-placeholder: 107 107 107;
+  /* Borders */
+  --border-subtle: 229 229 229; /* neutral-200 */
+  --border-emphasis: 212 212 212; /* neutral-300 */
+  /* What requires a mod (its dependency panel's «Required by»): a hue of its own, neither a
+     problem strip nor the accent of «Requires». */
+  --relation-by: 124 58 237; /* violet-600 */
+  /* An edge a control stands on alone — the drop box's dashed outline has no fill at rest — so it
+     must clear the 3:1 non-text minimum (WCAG 1.4.11): --border-emphasis is only 1.42:1 on the
+     light page, and retuning it would repaint every input and secondary button. neutral-500 is
+     the lightest neutral that clears it: 4.54:1 on --bg-base, 4.74:1 on --bg-surface. */
+  --border-strong: 115 115 115; /* neutral-500 */
+  /* Accent / state */
+  --accent: 37 99 235; /* blue-600 */
+  --accent-soft: 239 246 255; /* blue-50 */
+  /* Text-facing accent, split from --accent the way --danger-text is split
+     from --danger: --accent is a FILL (.btn-primary, the focus ring,
+     border-accent) and only text-accent utilities move.
+     Light is unchanged. Dark lifts to blue-300 because the dark fill tier is
+     2.8:1 on --accent-soft (the info toast title) and ~4.1:1 on --bg-surface —
+     both below AA for normal text. Measured by tests/toast-contrast.test.ts. */
+  --accent-text: 37 99 235; /* blue-600 — same as --accent */
+  --success: 22 163 74; /* green-600 */
+  --success-bg: 240 253 244; /* green-50 */
+  /* Text-facing success. --success is a FILL (.btn-success, .btn-icon-success,
+     the running pulse) and green-600 on --success-bg is only ~3.1:1; green-800
+     is ~6.8:1 there and ~7.1:1 on --bg-surface. */
+  --success-text: 22 101 52; /* green-800 */
+  --success-muted: 48 132 79; /* same green hue/lightness as --success, lower saturation — running-pulse trough */
+  --danger: 220 38 38; /* red-600 */
+  /* Text-facing danger, split from --danger because dark-mode --danger is only
+     ~4.0:1 on --bg-surface, below AA for normal text. The text tier must also
+     clear AA on a row under the pointer (--bg-subtle) and inside a danger box
+     (--danger-bg): red-600 was 4.43:1 and 4.41:1 there, red-700 is 5.93 and
+     5.91 (6.47 on white). The danger icon's hover colour reads it too.
+     NOT because the fill tier reads better — white on the dark fill is 3.76:1
+     and misses AA itself (recorded under DESIGN.md Known gaps). It is because
+     --danger is a FILL: retargeting it would repaint every .btn-danger,
+     bg-danger and border-danger in the app. */
+  --danger-text: 185 28 28; /* red-700 */
+  /* red-50 — every other *-bg light token is the -50 tier; kept the family
+     consistent (was red-100, the lone outlier). */
+  --danger-bg: 254 242 242; /* red-50 */
+  --warning-bg: 255 251 235; /* amber-50 */
+  --warning-text: 146 64 14; /* amber-800 */
+
+  /* ── Scale tokens ─────────────────────────────────────────────────────────
+     Theme-independent design-system scales (raw custom props, so no Tailwind
+     `colors` registration needed — only --focus-ring optionally does). These
+     are the single source of truth DESIGN.md's "Known gaps" calls for; the
+     layering / radius / motion migrations that consume them land with the
+     popover-engine and Banner work (P2). --focus-ring is already live below
+     via the global *:focus-visible rule. */
+
+  /* Layering — one source of truth for stacked overlays. Popovers/menus share
+     the modal tier (50): an inline popover opened inside a modal is a DOM
+     descendant of the modal panel, so DOM order — not a higher z — keeps it
+     above the panel, exactly as the z-50 Select/Menu did before unification; a
+     page-level popover at this tier sits above ordinary content. Consumed via
+     z-[var(--z-popover)] by Select / Menu / HelpPopover / McVersionCombobox;
+     their click-scrims sit one step below. Toasts float above modals; the
+     tooltip layer stays highest (both are root-mounted, outside modal contexts). */
+  --z-popover: 50;
+  --z-modal: 50;
+  /* A contextual tour's dim (100) and card (101) sit above modals — and that is
+     right exactly when it is shown: a tour is shown only while it is the TOP
+     layer of the layer stack (src/lib/ui/layer-stack.svelte.ts), i.e. when
+     everything else on screen was opened before it. Anything opened during a
+     tour goes on top of the stack and the tour steps aside, so nothing is ever
+     painted under its dim. Toasts must beat tours; the tooltip layer stays
+     highest. These values mirror what ToastHost / ContextualTour /
+     TooltipLayer actually ship — keep them in sync when adding a new tier. */
+  --z-tour: 100;
+  --z-tour-popover: 101;
+  --z-toast: 200;
+  --z-tooltip: 210;
+
+  /* Motion — replaces inline literals (0.15s / 0.5s / 120ms scattered today). */
+  --duration-fast: 120ms; /* icon hover-zoom */
+  --duration-base: 150ms; /* button transition-colors, caret rotate */
+  --duration-slow: 500ms; /* refresh spin */
+  --ease-standard: cubic-bezier(0.2, 0, 0, 1);
+
+  /* Radius — one scale; kills the banner rounded/rounded-xl split. */
+  --radius-sm: 0.25rem; /*  4px — buttons, inputs, chips */
+  --radius-md: 0.5rem; /*   8px — cards, popovers, inline boxes */
+  --radius-lg: 0.75rem; /* 12px — banners, modals */
+
+  /* Focus ring — defaults to the accent, but now retunable on its own. */
+  --focus-ring: 37 99 235; /* = --accent (blue-600) */
+  /* Tell the UA which scheme to render native controls in (select,
+     scrollbars, dropdown popups, checkboxes). Without it WebKitGTK draws
+     them with the system light widget regardless of our CSS — e.g. the
+     language <select> showed a white box on the dark theme, ignoring the
+     background-color set in @layer base. Set per-theme below. */
+  color-scheme: light;
+}
+
+.dark {
+  /*
+    Dark palette lifted one tier above pure black — base = neutral-900,
+    surface = neutral-800, etc. Mirrors shadcn/ui 2025 (oklch ≈ #232323
+    for base) and GitHub Dimmed (#22272e). Pure black (neutral-950)
+    tires the eyes against light text and creates OLED transition
+    artifacts; the launcher reads softer at this tier.
+  */
+  /* Surfaces */
+  --bg-base: 23 23 23; /* neutral-900 — was 10 10 10 (neutral-950) */
+  --bg-surface: 38 38 38; /* neutral-800 — was 23 23 23 */
+  --bg-subtle: 64 64 64; /* neutral-700 — was 38 38 38 */
+  --bg-muted: 82 82 91; /* zinc-600 — was 64 64 64 */
+  --control-track: 23 23 23; /* neutral-900 — sunk below the 38 surface */
+  --control-thumb: 64 64 64; /* neutral-700 — raised above the track */
+  /* Text — slightly desaturated whites read gentler on dark grey */
+  --text-primary: 245 245 245;
+  --text-secondary: 212 212 212;
+  /* neutral-400 (163) was 4.11:1 on a row under the pointer (--bg-subtle 64);
+     175 is 4.73 there, 6.90 on the surface, 8.17 on the page. */
+  --text-muted: 175 175 175;
+  /* Was neutral-700 (115) — too dark against the neutral-800/900 surfaces for
+     the informative hints that share this token (fails AA). Moves with
+     --text-muted (same value, same reason). */
+  --text-placeholder: 175 175 175;
+  /* Borders — bumped a tier to stay visible against lighter surfaces */
+  --border-subtle: 64 64 64; /* neutral-700 — was 38 38 38 */
+  --border-emphasis: 115 115 115; /* neutral-500 — was 64 64 64 */
+  --relation-by: 167 139 250; /* violet-400 */
+  /* The dark --border-emphasis already clears 3:1: 3.78:1 on --bg-base, 3.19:1 on --bg-surface. */
+  --border-strong: 115 115 115; /* neutral-500 */
+  /* Accent / state */
+  --accent: 59 130 246;
+  --accent-soft: 30 58 138; /* blue-900 — was 23 37 84 (blue-950) */
+  --accent-text: 147 197 253; /* blue-300 — ~5.7:1 on --accent-soft, ~8.4:1 on --bg-surface */
+  --success: 34 197 94;
+  --success-bg: 20 83 45; /* green-900 */
+  --success-text: 74 222 128; /* green-400 — ~5.2:1 on --success-bg, ~8.7:1 on --bg-surface */
+  --success-muted: 64 161 100; /* same green hue/lightness as --success, lower saturation — running-pulse trough */
+  --danger: 239 68 68;
+  /* #ff9191 — 4.79:1 on a hovered row (--bg-subtle), 4.63 in a danger box,
+     7.00 on --bg-surface; red-400 was 3.75 and 3.62 on the first two. Chosen
+     over red-300 (5.46 / 5.28), which read salmon-pink beside neutral text. */
+  --danger-text: 255 145 145;
+  --danger-bg: 127 29 29; /* red-900 */
+  --warning-bg: 120 53 15; /* amber-900 — was 69 26 3 (amber-950) */
+  --warning-text: 252 211 77;
+  --focus-ring: 59 130 246; /* = --accent (blue-500) */
+  color-scheme: dark;
+}
+
+html,
+body {
+  height: 100%;
+  margin: 0;
+}
+
+/*
+  Theme-aware defaults for native chrome elements. Without these the
+  browser uses its built-in colours (white form bg, black option text)
+  which look fine in light mode but explode in dark — white input
+  fields on a dark page, white-on-white text in <button> elements
+  that didn't get an explicit .btn-* class.
+
+  The base layer means component classes still win (e.g. .btn-primary's
+  bg-accent overrides the bare-button transparent here). Bare buttons
+  inherit from their parent — fine, because the parent now follows
+  the theme via the html bg below.
+*/
+@layer base {
+  html,
+  body {
+    background-color: rgb(var(--bg-base));
+    color: rgb(var(--text-primary));
+    /* Native-app feel: don't let the user lasso-select random UI text.
+       Inputs and the .selectable utility opt back in below. */
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* Tailwind preflight resets h1-h6 font-size/weight to inherit but
+     not colour, and bare headings without an explicit text-* utility
+     were showing browser-default black in dark mode because the
+     inheritance chain hadn't reached them yet at first paint. Force
+     inherit so headings always follow the active text token. */
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: inherit;
+  }
+  input,
+  textarea {
+    background-color: rgb(var(--bg-surface));
+    color: rgb(var(--text-primary));
+    border-color: rgb(var(--border-emphasis));
+  }
+  /* Native checkboxes and radios paint their check with the UA accent
+     (system blue on Windows, a GTK colour on Linux). accent-color makes them
+     follow the app accent in both themes; --accent is an RGB triple. */
+  input[type='checkbox'],
+  input[type='radio'] {
+    accent-color: rgb(var(--accent));
+  }
+  /* Always-selectable so paste/cut/typing feels native even though the
+     ancestor body explicitly disabled user-select. */
+  input,
+  textarea,
+  [contenteditable='true'] {
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  input::placeholder,
+  textarea::placeholder {
+    color: rgb(var(--text-placeholder));
+  }
+  /* Bare <button> elements (no .btn-* utility) — transparent so they
+     inherit the surrounding surface colour rather than picking up
+     browser-native white. .btn-* utility classes always override. */
+  button {
+    background-color: transparent;
+    color: inherit;
+  }
+  /* Block the browser's drag-to-Explorer affordance on every <img>. No
+     image in the launcher should be a drag source — mod icons, pack
+     covers, world thumbnails are display-only. Clicks / hover unaffected. */
+  img {
+    -webkit-user-drag: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  /* Visible focus ring for keyboard navigation. The .btn-* utilities
+     define their own crisper ring; this rule covers hand-rolled
+     <button>s, links, and inputs until they migrate (B2). */
+  *:focus-visible {
+    outline: 2px solid rgb(var(--focus-ring));
+    outline-offset: 2px;
+  }
+}
+
+/* Respect the OS "reduce motion" setting. Users who set this (vestibular
+   disorders, focus preference) should not see the app's transitions /
+   animations / smooth-scroll. Near-zero (not 0) durations keep
+   transitionend / animationend listeners firing so nothing that waits on
+   them stalls. Scoped to the global pseudo-element selector so it reaches
+   every transition without per-component opt-in. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Opt-in text selection for places where copying IS useful (log lines,
+   mod descriptions, About disclaimer, diagnosis details, toast detail
+   rows). Without this, the ancestor body's user-select: none cascades. */
+.selectable {
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/*
+  Rendered mod/modpack descriptions (RenderedBody). The body HTML is
+  sanitized in Rust, then injected with {@html}, so Svelte-scoped styles
+  can't reach it — these globals style the injected elements. Tailwind
+  preflight makes <img> block-level + full-width and strips heading/list
+  styling; un-styled, a description's inline markdown badge row (e.g.
+  Modrinth's platform/link icons, written `[![](a)](x) ![-](b) …` on one
+  line) stacks vertically and headings render flat. Restoring inline-block
+  on images flows them horizontally like the source page; the rest gives
+  descriptions readable prose defaults on the active theme tokens.
+*/
+.prose-body img {
+  display: inline-block;
+  vertical-align: middle;
+  max-width: 100%;
+  height: auto;
+}
+.prose-body > :first-child {
+  margin-top: 0;
+}
+.prose-body p {
+  margin: 0.6em 0;
+}
+.prose-body h1,
+.prose-body h2,
+.prose-body h3,
+.prose-body h4 {
+  color: rgb(var(--text-primary));
+  font-weight: 600;
+  line-height: 1.3;
+  margin: 1em 0 0.4em;
+}
+.prose-body h1 {
+  font-size: 1.25rem;
+}
+.prose-body h2 {
+  font-size: 1.125rem;
+}
+.prose-body h3 {
+  font-size: 1rem;
+}
+.prose-body a {
+  color: rgb(var(--accent));
+  text-decoration: underline;
+}
+.prose-body ul,
+.prose-body ol {
+  margin: 0.6em 0;
+  padding-left: 1.5em;
+}
+.prose-body ul {
+  list-style: disc;
+}
+.prose-body ol {
+  list-style: decimal;
+}
+.prose-body li {
+  margin: 0.25em 0;
+}
+.prose-body code {
+  background-color: rgb(var(--bg-subtle));
+  padding: 0.1em 0.35em;
+  border-radius: 0.25rem;
+  font-size: 0.9em;
+}
+.prose-body pre {
+  background-color: rgb(var(--bg-subtle));
+  padding: 0.75rem;
+  border-radius: 0.375rem;
+  overflow-x: auto;
+  margin: 0.6em 0;
+}
+.prose-body pre code {
+  background: transparent;
+  padding: 0;
+}
+.prose-body hr {
+  border: 0;
+  border-top: 1px solid rgb(var(--border-subtle));
+  margin: 1em 0;
+}
+.prose-body blockquote {
+  border-left: 3px solid rgb(var(--border-emphasis));
+  padding-left: 0.75rem;
+  margin: 0.6em 0;
+  color: rgb(var(--text-muted));
+}
+.prose-body table {
+  border-collapse: collapse;
+  margin: 0.6em 0;
+}
+.prose-body th,
+.prose-body td {
+  border: 1px solid rgb(var(--border-subtle));
+  padding: 0.3em 0.6em;
+}
+
+/* While the onboarding tour is active, disable interaction with the
+   underlying UI. `pointer-events` is an inherited property, so the
+   correct pattern is to disable it on <body> and re-enable it on
+   `.tour-overlay` — the popover and its buttons inherit `auto` from
+   there. A `:not()`-based rule that merely excludes `.tour-overlay`
+   from the match does NOT work: it still sets `none` on every
+   ANCESTOR element of `.tour-overlay`, which then inherits `none`. */
+body[data-tour-active] {
+  pointer-events: none;
+}
+body[data-tour-active] .tour-overlay {
+  pointer-events: auto;
+}
+
+/* Tour spotlight (TourOverlay + ContextualTour). Its geometry comes from the
+   target's measured rect and is set inline; it JUMPS on a step change rather
+   than tweening, and that is deliberate. The dim outside the highlight is this
+   element's OWN `box-shadow: 0 0 0 9999px` — shape and scrim are one paint — so
+   a `transform: scale()` would scale the shadow and the `rounded-md` corners
+   with it, and the highlight would change shape mid-transition (a per-axis
+   radius that differs on every step). §12 allows transform / opacity / colour
+   only, which leaves opacity.
+
+   Run once on mount: both components wrap the spotlight in `{#key <step>}`, so
+   a STEP change remounts it and re-fires the fade, while a scroll or resize —
+   which also recomputes the rect, on every event — merely repositions it and
+   must not re-animate. The global prefers-reduced-motion block above zeroes
+   the duration, so this needs no per-rule guard. */
+.tour-spotlight {
+  animation: tour-spotlight-in var(--duration-base) var(--ease-standard);
+}
+@keyframes tour-spotlight-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+/* NOTE: the *contextual* tour (ContextualTour.svelte) is intentionally NOT
+   pointer-events-blocked: its dim is a non-interactive overlay
+   (pointer-events:none), so it never traps the user or intercepts app clicks.
+   Whatever the user opens while it is up goes on top of the layer stack and
+   the tour steps aside until that closes. */
+
+/*
+  Button system. Every button across the launcher should reach for one
+  of these utility classes rather than hand-rolling Tailwind. The
+  hierarchy maps to button *purpose*, not colour:
+
+    .btn-primary    Default solid CTA. Use for the most important
+                    action in a given context (Save, Confirm, Add).
+    .btn-success    Play. Solid green, distinct from primary so it
+                    never competes with secondary CTAs.
+    .btn-danger     Stop, Delete confirmation, destructive actions.
+    .btn-secondary  Outlined neutral. Repeatable tools that aren't
+                    the headline action (Manage, Mods folder, Cancel,
+                    View). Most "do a thing" buttons land here.
+    .btn-tertiary   Text-only with hover underline. Inline links and
+                    soft actions (Clear filters, "View installed").
+    .btn-ghost      Borderless neutral button — no fill at rest, soft
+                    hover background. Reads as a button (not a link) but
+                    sits below .btn-secondary in emphasis. For low-key
+                    actions next to a primary CTA (e.g. tour "Skip").
+
+  Sizes are layered on top: .btn-sm (default density) or .btn-xs (for
+  card actions / dense toolbars). Add `disabled:opacity-50` is baked
+  in — call sites just set the disabled attribute.
+*/
+.btn-primary,
+.btn-success,
+.btn-danger,
+.btn-secondary {
+  @apply rounded font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+}
+.btn-primary {
+  @apply bg-accent text-white hover:bg-accent;
+}
+.btn-success {
+  @apply bg-success text-white hover:bg-success;
+}
+.btn-danger {
+  @apply bg-danger text-white hover:bg-danger;
+}
+/* text-surface (not text-white) is deliberate: the fill is --warning-text,
+   which flips lightness across themes (dark amber in light, light amber in
+   dark). text-surface tracks that flip and stays legible; a hardcoded
+   text-white would be unreadable on the dark-theme light-amber fill. */
+.btn-warning {
+  @apply rounded font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-warning-text text-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+}
+/* hover:bg-warning-text was a no-op (same colour as rest). A brightness nudge
+   reads as real feedback on the amber fill in both themes. */
+.btn-warning:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+/* Soft warning banner — light bg, dark text, thin border. For full-width
+   info-banners where a solid .btn-warning would be too loud (e.g. Overview
+   missing-mods, CurseForge key prompt). Hover deepens the border to provide
+   visible feedback without changing the bg tone. */
+.btn-warning-soft {
+  @apply rounded font-medium transition-colors disabled:opacity-50 disabled:cursor-not-allowed bg-warning-bg text-warning-text border border-warning-text/30 hover:border-warning-text focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+}
+.btn-ghost-danger {
+  @apply text-danger hover:bg-danger/10 px-3 py-1.5 text-sm rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-danger;
+}
+.btn-secondary {
+  @apply border border-border-emphasis bg-surface text-primary hover:bg-subtle;
+}
+.btn-tertiary {
+  @apply text-secondary hover:text-primary hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+}
+.btn-ghost {
+  @apply rounded font-medium text-secondary transition-colors hover:bg-subtle hover:text-primary disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+}
+.btn-sm {
+  @apply px-3 py-1.5 text-sm;
+}
+.btn-xs {
+  @apply px-2 py-1 text-xs;
+}
+.btn-lg {
+  @apply px-4 py-2 text-base font-semibold;
+}
+/* Icon-only square buttons. Same height as .btn-sm for visual line-up.
+   Hover feedback is colour + zoom (see .fx-icon-zoom), NOT a background plate. */
+.btn-icon {
+  @apply inline-flex items-center justify-center rounded text-secondary disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+  width: 2rem;
+  height: 2rem;
+}
+/* Neutral icon buttons darken to primary on hover; the tonal variants below
+   own their own hover colour, so exclude them from this rule — and an unavailable
+   one that stays focusable (aria-disabled, below) does not answer the pointer. */
+.btn-icon:not(.btn-icon-danger):not(.btn-icon-warning):not(.btn-icon-success):not([aria-disabled='true']):hover {
+  color: rgb(var(--text-primary));
+}
+/* Text-only accent link. Reads as a hyperlink (underline on hover), distinct
+   from .btn-tertiary (neutral text). For inline "open the page" links — pair
+   with a trailing <Icon name="externalLink" />. */
+.btn-link {
+  @apply text-accent hover:underline disabled:opacity-50 disabled:no-underline disabled:cursor-not-allowed focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent focus-visible:outline-offset-2;
+}
+/* Compact icon button — pair with .btn-icon. 1.75rem square for dense rows
+   (card actions, version rows, dep-tree nodes). */
+.btn-icon-sm {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+/* Destructive icon button — neutral at rest, danger colour on hover/focus (no
+   background plate). Always rendered (no opacity reveal); the colour appears
+   only when you point at it, so it shows on whatever the row under the
+   pointer paints, --bg-subtle. The icon is a foreground there, so it takes the
+   text tier: the dark fill red was 2.76:1 on a hovered row, under even the
+   3:1 WCAG allows non-text content; --danger-text is 4.79 (5.93 light). */
+.btn-icon-danger:hover,
+.btn-icon-danger:focus-visible {
+  color: rgb(var(--danger-text));
+}
+/* Static-colour icon buttons — no hover model; the colour itself is the state
+   (update available = warning, enabled = success). */
+.btn-icon-warning {
+  color: rgb(var(--warning-text));
+}
+.btn-icon-success {
+  color: rgb(var(--success));
+}
+
+/*
+  Filter-control sizing system. Shared across ModBrowseView and
+  ModpackBrowseView so all filter-row controls align to a consistent
+  h-8 (2rem) baseline.
+
+    .filter-control         Base: h-8, px-3, text-sm, border, rounded, surface bg.
+                            Apply to every input / Select trigger in a filter row.
+    .filter-control-select  Auto width — a Select trigger sizes to its content
+                            (no fixed width, so short option lists like Sort /
+                            Loader don't leave a big empty gap).
+    .filter-control-narrow  Width ~7rem (w-28) for the MC-version combobox input.
+
+  These classes handle sizing only — the custom <Select> trigger wears them.
+*/
+.filter-control {
+  @apply h-8 px-3 text-sm border border-border-emphasis rounded bg-surface;
+}
+.filter-control-select {
+  @apply w-auto;
+}
+.filter-control-narrow {
+  @apply w-28;
+}
+
+/* A line that scrolls sideways instead of wrapping (DESIGN.md §6; `use:scrollRow` in
+   src/lib/ui/scroll-row.ts): the Installed toolbar's filter chips. A thin scrollbar where the
+   platform shows one, and a fade on each side that has more (`data-more-start` / `data-more-end`,
+   set by the action) — the affordance where the scrollbar hides at rest (macOS, GTK overlay
+   scrollbars). The fades are sticky overlays inside the line, in the page colour the toolbar sits
+   on, so they never cover the scrollbar; they take no pointer, so a click lands on the chip under
+   them. Opacity only (§12).
+   The line pads itself by a focus ring's 4 px — a scrolling box clips what spills out of it — and
+   gives the room back with negative margins, so it sits where its chips would. A sticky box keeps
+   to its scroll container's padding, so each fade is inset by minus that padding: at 0 it stopped
+   4 px short of the edge, and the chip under those 4 px showed unfaded (plan §5d L1). */
+.scroll-row {
+  display: flex;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  padding: 0.25rem;
+  margin: -0.25rem;
+}
+.scroll-row::before,
+.scroll-row::after {
+  content: '';
+  position: sticky;
+  z-index: 1;
+  flex: none;
+  width: 2rem;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--duration-fast) var(--ease-standard);
+}
+.scroll-row::before {
+  left: -0.25rem;
+  margin-right: -2rem;
+  background: linear-gradient(to right, rgb(var(--bg-base)), transparent);
+}
+.scroll-row::after {
+  right: -0.25rem;
+  margin-left: -2rem;
+  background: linear-gradient(to left, rgb(var(--bg-base)), transparent);
+}
+.scroll-row[data-more-start]::before,
+.scroll-row[data-more-end]::after {
+  opacity: 1;
+}
+
+/* Amber wash behind a CardShell passed `highlighted` — today the installed
+   version in a modpack's version list (ModpackVersionList).
+   --warning-text is an RGB triple (no rgb() wrapper), so we construct the
+   color inline. color-mix blends 18% amber into transparent for a subtle glow. */
+.bg-highlight {
+  background-color: color-mix(in oklab, rgb(var(--warning-text)) 18%, transparent);
+}
+
+/* The Installed list's relation column (DESIGN.md §9). The list sets --rel-dep-ch / --rel-by-ch to
+   the longest figure of each slot over the whole profile, in digits; `ch` resolves in the cell's
+   own font (text-xs, tabular figures), so a slot is its 12 px icon, its 2 px gap and that many
+   figures, and the cell is both slots, their 6 px gap and the button's sides (4 px padding and a
+   1 px transparent border, which forced-colors mode paints) — one width on every row, with or
+   without a button in it. Outside the list (a lone row) a slot is one figure. */
+.relation-col {
+  width: calc(
+    2 * (12px + 2px) + 6px + 2 * (4px + 1px) + (var(--rel-dep-ch, 1) + var(--rel-by-ch, 1)) * 1ch
+  );
+}
+.relation-slot-dep {
+  min-width: calc(12px + 2px + var(--rel-dep-ch, 1) * 1ch);
+}
+.relation-slot-by {
+  min-width: calc(12px + 2px + var(--rel-by-ch, 1) * 1ch);
+}
+
+/* DepTree (the app's one WAI-ARIA tree): the treeitem <li> owns focus (roving
+   tabindex) but also wraps its nested group, so a ring on it would circle the
+   whole branch. The ring goes on the item's own row instead, inset like
+   .card-zone's — the rows are packed tight. */
+[role='treeitem']:focus-visible {
+  outline: none;
+}
+[role='treeitem']:focus-visible > .tree-row {
+  outline: 2px solid rgb(var(--focus-ring));
+  outline-offset: -2px;
+}
+
+/* Rotating disclosure caret for native <details>/<summary> sections
+   (modpack import picker + imported-pack drawer). Wraps an <Icon name="caret" />. */
+.disclosure-caret {
+  display: inline-flex;
+  align-items: center;
+  transition: transform 0.15s ease;
+}
+details[open] > summary .disclosure-caret {
+  transform: rotate(90deg);
+}
+
+/* Spin an icon on hover/active for refresh/recheck action buttons. */
+.icon-spin-hover {
+  transition: transform 0.5s ease;
+}
+button:hover > .icon-spin-hover,
+button:active > .icon-spin-hover {
+  transform: rotate(180deg);
+}
+/* When the icon hover-zoom preference is on, a spinning icon that also sits in
+   an icon-only button gets both transforms in one declaration (a single
+   `transform` can't be split across rules — the later wins — so combine). */
+.fx-icon-zoom .btn-icon:hover > .icon-spin-hover,
+.fx-icon-zoom .btn-icon:focus-visible > .icon-spin-hover,
+.fx-icon-zoom .btn-icon:active > .icon-spin-hover {
+  transform: rotate(180deg) scale(1.2);
+}
+
+/* Continuous rainbow cycle on a button's icon while hovered or keyboard-
+   focused. Opt-in per icon via .icon-rainbow-hover; two sites apply that class
+   when the rainbow preference is enabled — the Sidebar’s Browse-modpacks
+   icon and the Add-ons tab’s Shaders icon. Icons use currentColor,
+   so animating `color` recolors the stroke. The global prefers-reduced-motion
+   block above already zeroes out all animation, so reduced-motion users never
+   see this regardless of the preference.
+   NOTE: the stops MUST span the spectrum explicitly. `color` interpolates in
+   sRGB, not by hue, so a bare hsl(0) -> hsl(360) collapses to a static red
+   (both endpoints are the same RGB). The intermediate hues force the sweep. */
+@keyframes lucerna-icon-rainbow {
+  0% {
+    color: hsl(0 85% 60%);
+  }
+  17% {
+    color: hsl(60 85% 60%);
+  }
+  33% {
+    color: hsl(120 85% 60%);
+  }
+  50% {
+    color: hsl(180 85% 60%);
+  }
+  67% {
+    color: hsl(240 85% 60%);
+  }
+  83% {
+    color: hsl(300 85% 60%);
+  }
+  100% {
+    color: hsl(360 85% 60%);
+  }
+}
+button:hover .icon-rainbow-hover,
+button:focus-visible .icon-rainbow-hover {
+  animation: lucerna-icon-rainbow 2.5s linear infinite;
+}
+
+/* Sidebar "Servers" running indicator: the server icon breathes on a SINGLE
+   green — hue and lightness stay put, only saturation moves (full --success ↔
+   softened --success-muted). currentColor on the Lucide stroke makes `color`
+   the animated channel (compositor-friendly). Reduced-motion rests at the
+   saturated end, which is exactly the app's --success. */
+@keyframes lucerna-server-running {
+  0%,
+  100% {
+    color: rgb(var(--success));
+  }
+  50% {
+    color: rgb(var(--success-muted));
+  }
+}
+.nav-icon-running {
+  animation: lucerna-server-running 1.6s ease-in-out infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .nav-icon-running {
+    animation: none;
+    color: rgb(var(--success));
+  }
+}
+
+/* Gentle hover/focus zoom on icon-only buttons, gated by the .fx-icon-zoom
+   root class (set in +layout.svelte from the iconZoomFx preference, default
+   on). Scoped strictly to .btn-icon / .btn-icon-sm — labeled buttons are never
+   touched. The base transition is unconditional so toggling the preference off
+   merely stops applying the scale (no jump). The global prefers-reduced-motion
+   block zeroes the transition duration; the explicit override below also forces
+   transform:none so reduced-motion users get no scale at the end state. */
+.btn-icon > :where(svg) {
+  transition: transform 120ms ease-out;
+}
+.fx-icon-zoom .btn-icon:not(:where([aria-disabled='true'])):hover > :where(svg),
+.fx-icon-zoom .btn-icon:not(:where([aria-disabled='true'])):focus-visible > :where(svg) {
+  transform: scale(1.2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fx-icon-zoom .btn-icon:not(:where([aria-disabled='true'])):hover > :where(svg),
+  .fx-icon-zoom .btn-icon:not(:where([aria-disabled='true'])):focus-visible > :where(svg) {
+    transform: none;
+  }
+}
+
+/* (The zoom rules above leave an aria-disabled button out through
+   `:not(:where(…))`, which adds no specificity: the spin + zoom rule for a
+   refresh icon must keep winning over plain zoom.)
+   An unavailable icon button that stays focusable — aria-disabled, inside a
+   composite widget such as the dependency tree (DESIGN.md §5), so a keyboard
+   user reaches it and its tooltip says why. Its icon dims as a disabled
+   button's does; the button itself does not, or its focus ring would dim too.
+   It does not answer the pointer (excluded from the hover colour and the zoom
+   above). A busy one (aria-busy: a spinner while an install runs) keeps its
+   spinner as it is. */
+.btn-icon[aria-disabled='true']:not([aria-busy='true']) > :where(svg) {
+  opacity: 0.5;
+}
+.btn-icon[aria-disabled='true'] {
+  cursor: not-allowed;
+}
+
+/* Transient "this is the field you asked for" marker, applied for FLASH_MS by
+   the fieldFlash action (src/lib/ui/field-flash.ts) when an Overview card or a
+   Settings search result sends the user to one specific control. A soft accent
+   fill, no outline: it fades in quickly, blinks once slowly and fades out
+   slowly. Only its colour animates (§12) — the node's own opacity would fade
+   the control with it — and same-RGB endpoints keep the fade free of a grey
+   fringe. The duration comes from the action as --field-flash-duration, so the
+   animation and the timer that removes the class are one number; without it
+   the declaration is invalid and the static fill below shows instead. `both`
+   holds the transparent last frame until the class goes, rather than snapping
+   back to the full fill. */
+.field-flash {
+  @apply rounded-md bg-accent-soft;
+  animation: field-flash var(--field-flash-duration) ease-in-out both;
+}
+@keyframes field-flash {
+  0% {
+    background-color: rgb(var(--accent-soft) / 0);
+    animation-timing-function: ease-out;
+  }
+  7%,
+  21%,
+  57%,
+  64% {
+    background-color: rgb(var(--accent-soft));
+  }
+  39% {
+    background-color: rgb(var(--accent-soft) / 0.25);
+  }
+  100% {
+    background-color: rgb(var(--accent-soft) / 0);
+  }
+}
+/* An Installed row flashes as a whole when «show in the list» lands on it: its card paints its
+   own surface over the wrapper, so while the flash runs the card lets it show through. */
+[data-mod-row].field-flash [data-card-shell] {
+  background-color: transparent;
+}
+/* The global reduced-motion block shortens this to 0.01ms, and `both` would
+   then hold the transparent last frame for the whole window — the marker would
+   never be seen. Reduced-motion users get the static fill for FLASH_MS instead. */
+@media (prefers-reduced-motion: reduce) {
+  .field-flash {
+    animation: none;
+  }
+}
+
+/* A clickable zone inside an otherwise read-only card. Overview's Configuration
+   / Mods / Integrity cards are tiled by these so every pixel of the card is a
+   live target — a <button> cannot nest another <button>, so "the whole card is
+   clickable" is expressed as adjacent full-width zones that carry the card's
+   padding themselves. The focus ring is inset because the card clips overflow
+   to keep its rounded corners. */
+.card-zone {
+  @apply w-full text-left transition-colors hover:bg-subtle focus-visible:outline focus-visible:outline-2 focus-visible:outline-accent;
+}
+.card-zone:focus-visible {
+  outline-offset: -2px;
+}

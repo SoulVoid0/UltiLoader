@@ -1,0 +1,597 @@
+//! MC 1.13.x — 1.16.x installer era: install_profile v2 + an embedded
+//! /version.json + 4 processors (installertools, jarsplitter, SpecialSource,
+//! binarypatcher). They run in the shared stage `super::processors`, as
+//! Forge's own installer runs them. This file also holds the install_profile
+//! parser, the argument substitution and the maven-tree extractor that every
+//! processor-era installer shares.
+
+use crate::error::{Error, Result};
+use crate::versions::version_json::VersionDetails;
+use serde::Deserialize;
+
+/// Extract every entry under `maven/` from the installer JAR into
+/// the libraries directory, preserving subpaths. Forge installers
+/// bundle the universal jar (and sometimes the main forge jar) inside
+/// themselves under `maven/`; those entries appear in
+/// `install_profile.libraries[]` WITHOUT a download URL because they
+/// aren't on any maven server — they're shipped in the installer.
+/// Mirrors Phase 1's `legacy::extract_universal_jar_bytes` behavior
+/// generalised to the whole maven subtree.
+async fn extract_installer_maven_tree(
+    installer_bytes: &[u8],
+    libs_root: &std::path::Path,
+) -> Result<()> {
+    let mut archive = zip::ZipArchive::new(std::io::Cursor::new(installer_bytes)).map_err(|e| {
+        Error::ForgeInstallerCorrupted {
+            mc: "<unknown>".into(),
+            fv: "<unknown>".into(),
+            details: format!("maven-tree zip open: {e}"),
+        }
+    })?;
+    let mut to_write: Vec<(std::path::PathBuf, Vec<u8>)> = Vec::new();
+    for i in 0..archive.len() {
+        use std::io::Read;
+        let mut entry = archive
+            .by_index(i)
+            .map_err(|e| Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("maven-tree zip index {i}: {e}"),
+            })?;
+        let name = crate::zip_entry::name(&entry).into_owned();
+        if !name.starts_with("maven/") || name.ends_with('/') {
+            continue;
+        }
+        let Some(rel) = name.strip_prefix("maven/") else {
+            continue;
+        };
+        // Zip-slip defense: reject any maven/ sub-path that would escape
+        // libs_root when joined — `..`, absolute root, drive letter, or
+        // backslash separator. Same string-level guard as modpack overrides
+        // (`overrides::extract`) and the JRE manifest keys
+        // (`jre::install::is_safe_manifest_rel`). A genuine Forge/NeoForge
+        // installer never trips this; a tampered one is refused as corrupted.
+        if !crate::mods::modpack::path_safety::is_safe_relative_path(rel) {
+            return Err(Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("unsafe maven entry path (escapes libraries root): {name}"),
+            });
+        }
+        let mut buf = Vec::with_capacity(entry.size() as usize);
+        entry
+            .read_to_end(&mut buf)
+            .map_err(|e| Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("read maven entry {name}: {e}"),
+            })?;
+        to_write.push((libs_root.join(rel), buf));
+        // entry (ZipFile, not Send) drops at end of this iteration
+        // — before any .await below.
+    }
+    for (dest, bytes) in to_write {
+        if let Some(parent) = dest.parent() {
+            tokio::fs::create_dir_all(parent)
+                .await
+                .map_err(|e| Error::io(parent.display().to_string(), e))?;
+        }
+        tokio::fs::write(&dest, &bytes)
+            .await
+            .map_err(|e| Error::io(dest.display().to_string(), e))?;
+    }
+    Ok(())
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallProfile {
+    #[serde(default)]
+    pub spec: i64,
+    pub profile: String,
+    pub version: String,
+    pub minecraft: String,
+    pub path: Option<String>,
+    #[serde(default)]
+    pub data: std::collections::HashMap<String, DataEntry>,
+    #[serde(default)]
+    pub libraries: Vec<crate::versions::version_json::Library>,
+    #[serde(default)]
+    pub processors: Vec<ProcessorEntry>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct DataEntry {
+    pub client: String,
+    pub server: String,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+pub struct ProcessorEntry {
+    pub jar: String,
+    #[serde(default)]
+    pub classpath: Vec<String>,
+    #[serde(default)]
+    pub args: Vec<String>,
+    #[serde(default)]
+    pub outputs: std::collections::HashMap<String, String>,
+    #[serde(default)]
+    pub sides: Option<Vec<String>>,
+}
+
+pub fn parse_install_profile(text: &str) -> Result<InstallProfile> {
+    serde_json::from_str(text).map_err(|e| Error::ForgeInstallerCorrupted {
+        mc: "<unknown>".into(),
+        fv: "<unknown>".into(),
+        details: format!("install_profile v2 parse: {e}"),
+    })
+}
+
+pub async fn install(
+    install_profile_value: &serde_json::Value,
+    installer_bytes: &[u8],
+    mc: &str,
+    fv: &str,
+    app: &tauri::AppHandle,
+) -> Result<VersionDetails> {
+    let raw_text = serde_json::to_string(install_profile_value).map_err(|e| {
+        Error::ForgeInstallerCorrupted {
+            mc: mc.into(),
+            fv: fv.into(),
+            details: format!("re-serialise install_profile: {e}"),
+        }
+    })?;
+    let profile = parse_install_profile(&raw_text).map_err(|e| match e {
+        Error::ForgeInstallerCorrupted { details, .. } => Error::ForgeInstallerCorrupted {
+            mc: mc.into(),
+            fv: fv.into(),
+            details,
+        },
+        other => other,
+    })?;
+
+    // 2. Extract /version.json from installer.
+    let version_details = {
+        use std::io::Read;
+        let mut archive =
+            zip::ZipArchive::new(std::io::Cursor::new(installer_bytes)).map_err(|e| {
+                Error::ForgeInstallerCorrupted {
+                    mc: mc.into(),
+                    fv: fv.into(),
+                    details: format!("zip: {e}"),
+                }
+            })?;
+        let mut entry =
+            archive
+                .by_name("version.json")
+                .map_err(|_| Error::ForgeInstallerCorrupted {
+                    mc: mc.into(),
+                    fv: fv.into(),
+                    details: "missing /version.json".into(),
+                })?;
+        let mut buf = String::new();
+        entry
+            .read_to_string(&mut buf)
+            .map_err(|e| Error::ForgeInstallerCorrupted {
+                mc: mc.into(),
+                fv: fv.into(),
+                details: format!("read version.json: {e}"),
+            })?;
+        crate::versions::version_json::parse(&buf).map_err(|e| Error::ForgeInstallerCorrupted {
+            mc: mc.into(),
+            fv: fv.into(),
+            details: format!("parse version.json: {e}"),
+        })?
+    };
+
+    // 3. Inputs (vanilla jar, Lucerna's runtime, maven tree, profile libraries),
+    // then every client processor as Forge's installer runs it, its declared
+    // outputs checked (spec 2026-10-16 §5.1).
+    use super::processors::{prepare, run_client_processors, stage_lock, AppStageIo};
+    let env = prepare(&profile, installer_bytes, mc, fv, app).await?;
+    let _stage = stage_lock().await;
+    run_client_processors(
+        &profile,
+        installer_bytes,
+        &env,
+        &AppStageIo { app: app.clone() },
+    )
+    .await?;
+
+    Ok(crate::forge::profile::assemble_from_transitional(
+        version_details,
+    ))
+}
+
+use std::path::Path;
+
+/// Resolve a maven-coord-shaped string `[group:artifact:version[:classifier][@ext]]`
+/// to an absolute libraries-root path. Returns the resolved path as a String, or
+/// `Error::ForgeInstallerCorrupted` if the coord is malformed.
+///
+/// Shape: `[g:a:v]`, `[g:a:v:classifier]`, `[g:a:v@ext]`, `[g:a:v:classifier@ext]`.
+/// Default ext when omitted: `jar`.
+fn resolve_bracket_coord(raw: &str, libs_root: &Path) -> Result<String> {
+    let Some(coord) = raw.strip_prefix('[').and_then(|s| s.strip_suffix(']')) else {
+        return Err(Error::ForgeInstallerCorrupted {
+            mc: "<unknown>".into(),
+            fv: "<unknown>".into(),
+            details: format!("not a bracket coord: {raw}"),
+        });
+    };
+    let (coord_no_ext, ext) = match coord.rsplit_once('@') {
+        Some((c, e)) => (c, e),
+        None => (coord, "jar"),
+    };
+    let parts: Vec<&str> = coord_no_ext.split(':').collect();
+    if parts.len() < 3 {
+        return Err(Error::ForgeInstallerCorrupted {
+            mc: "<unknown>".into(),
+            fv: "<unknown>".into(),
+            details: format!("malformed coord: {raw}"),
+        });
+    }
+    let group_path = parts[0].replace('.', "/");
+    let artifact = parts[1];
+    let version = parts[2];
+    let classifier = parts.get(3).map(|c| format!("-{c}")).unwrap_or_default();
+    Ok(libs_root
+        .join(format!(
+            "{group_path}/{artifact}/{version}/{artifact}-{version}{classifier}.{ext}"
+        ))
+        .display()
+        .to_string())
+}
+
+pub fn resolve_reserved(
+    name: &str,
+    _libs_root: &Path,
+    installer_path: &str,
+    cache_dir: &str,
+    minecraft_jar: &str,
+) -> Option<String> {
+    match name {
+        "SIDE" => Some("client".into()),
+        "ROOT" => Some(cache_dir.into()),
+        "INSTALLER" => Some(installer_path.into()),
+        "MINECRAFT_JAR" => Some(minecraft_jar.into()),
+        _ => None,
+    }
+}
+
+pub async fn resolve_data(
+    placeholder: &str,
+    data: &std::collections::HashMap<String, DataEntry>,
+    side: &str,
+    libs_root: &Path,
+    installer_bytes: &[u8],
+    cache_dir: &str,
+) -> Result<String> {
+    let entry = data
+        .get(placeholder)
+        .ok_or_else(|| Error::ForgeInstallerCorrupted {
+            mc: "<unknown>".into(),
+            fv: "<unknown>".into(),
+            details: format!("data missing placeholder `{placeholder}`"),
+        })?;
+    let raw = match side {
+        "client" => entry.client.as_str(),
+        "server" => entry.server.as_str(),
+        other => {
+            return Err(Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("unknown side `{other}`"),
+            })
+        }
+    };
+
+    if raw.starts_with('[') && raw.ends_with(']') {
+        return resolve_bracket_coord(raw, libs_root);
+    }
+
+    if let Some(hex) = raw.strip_prefix('\'').and_then(|s| s.strip_suffix('\'')) {
+        // Quoted hex literal — used by `outputs` blocks as expected sha1.
+        // Substitution returns the literal hex bytes.
+        return Ok(hex.to_string());
+    }
+
+    if let Some(rel) = raw.strip_prefix('/') {
+        // In-jar path. Extract from installer into cache_dir/<basename>.
+        use std::io::Read;
+        let mut archive =
+            zip::ZipArchive::new(std::io::Cursor::new(installer_bytes)).map_err(|e| {
+                Error::ForgeInstallerCorrupted {
+                    mc: "<unknown>".into(),
+                    fv: "<unknown>".into(),
+                    details: format!("zip open: {e}"),
+                }
+            })?;
+        let mut entry = archive
+            .by_name(rel)
+            .map_err(|_| Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("installer missing entry: {rel}"),
+            })?;
+        let mut buf = Vec::with_capacity(entry.size() as usize);
+        entry
+            .read_to_end(&mut buf)
+            .map_err(|e| Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("read {rel}: {e}"),
+            })?;
+        // `rel` comes from the installer archive; a path ending in `..` has no
+        // file name — treat it as corruption, same as every failure above.
+        let basename = std::path::Path::new(rel)
+            .file_name()
+            .ok_or_else(|| Error::ForgeInstallerCorrupted {
+                mc: "<unknown>".into(),
+                fv: "<unknown>".into(),
+                details: format!("installer entry has no file name: {rel}"),
+            })?
+            .to_string_lossy()
+            .to_string();
+        let dest = std::path::PathBuf::from(cache_dir).join(&basename);
+        if let Some(parent) = dest.parent() {
+            std::fs::create_dir_all(parent).ok();
+        }
+        std::fs::write(&dest, &buf).map_err(|e| Error::io(dest.display().to_string(), e))?;
+        return Ok(dest.display().to_string());
+    }
+
+    // Literal string fallback.
+    Ok(raw.to_string())
+}
+
+pub async fn substitute_args(
+    args: &[String],
+    data: &std::collections::HashMap<String, DataEntry>,
+    side: &str,
+    libs_root: &Path,
+    installer_bytes: &[u8],
+    installer_path: &str,
+    cache_dir: &str,
+    minecraft_jar: &str,
+) -> Result<Vec<String>> {
+    let mut out = Vec::with_capacity(args.len());
+    for a in args {
+        let mut s = a.clone();
+        while let Some(open) = s.find('{') {
+            let close = match s[open..].find('}') {
+                Some(c) => open + c,
+                None => break,
+            };
+            let name = s[open + 1..close].to_string();
+            let value = if let Some(v) =
+                resolve_reserved(&name, libs_root, installer_path, cache_dir, minecraft_jar)
+            {
+                v
+            } else {
+                resolve_data(&name, data, side, libs_root, installer_bytes, cache_dir).await?
+            };
+            s = format!("{}{}{}", &s[..open], value, &s[close + 1..]);
+        }
+        // After {PLACEHOLDER} substitution, if the arg is shaped as a bracketed
+        // maven coord (e.g. MCP_DATA's --input), resolve it to a libraries path.
+        // This mirrors resolve_data's bracket branch but applies to top-level args
+        // that aren't behind a {PLACEHOLDER} indirection.
+        if s.starts_with('[') && s.ends_with(']') {
+            s = resolve_bracket_coord(&s, libs_root)?;
+        }
+        out.push(s);
+    }
+    Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const FIXTURE: &str = r#"{
+      "spec": 0,
+      "profile": "1.16.5-forge-36.2.42",
+      "version": "1.16.5-forge-36.2.42",
+      "minecraft": "1.16.5",
+      "path": "net.minecraftforge:forge:1.16.5-36.2.42",
+      "data": {
+        "MAPPINGS": { "client": "[de.oceanlabs.mcp:mcp_config:1.16.5-20210115.111550@zip]", "server": "[de.oceanlabs.mcp:mcp_config:1.16.5-20210115.111550@zip]" },
+        "MC_SLIM_SHA": { "client": "'abc123'", "server": "'def456'" },
+        "BINPATCH": { "client": "/data/client.lzma", "server": "/data/server.lzma" }
+      },
+      "processors": [
+        { "jar": "net.minecraftforge:installertools:1.3.0", "args": ["--task", "MCP_DATA"] }
+      ]
+    }"#;
+
+    #[test]
+    fn parses_v2_with_three_value_shapes() {
+        let p = parse_install_profile(FIXTURE).expect("parse");
+        assert_eq!(p.spec, 0);
+        assert_eq!(p.minecraft, "1.16.5");
+        assert_eq!(p.data.len(), 3);
+        assert!(p.data["MAPPINGS"].client.starts_with('['));
+        assert!(p.data["MC_SLIM_SHA"].client.starts_with('\''));
+        assert!(p.data["BINPATCH"].client.starts_with('/'));
+        assert_eq!(p.processors.len(), 1);
+    }
+
+    #[test]
+    fn missing_required_top_level_errors() {
+        let bad = r#"{ "spec": 0 }"#;
+        assert!(parse_install_profile(bad).is_err());
+    }
+
+    #[tokio::test]
+    async fn resolve_data_maven_coord_with_at_ext() {
+        let mut data = std::collections::HashMap::new();
+        data.insert(
+            "MAPPINGS".into(),
+            DataEntry {
+                client: "[de.oceanlabs.mcp:mcp_config:1.16.5-20210115@zip]".into(),
+                server: "[de.oceanlabs.mcp:mcp_config:1.16.5-20210115@zip]".into(),
+            },
+        );
+        let libs = std::path::PathBuf::from("/x/libraries");
+        let result = resolve_data("MAPPINGS", &data, "client", &libs, b"", "/cache")
+            .await
+            .unwrap();
+        // Result should be `/x/libraries/de/oceanlabs/mcp/mcp_config/1.16.5-20210115/mcp_config-1.16.5-20210115.zip`
+        assert!(
+            result.contains("mcp_config-1.16.5-20210115.zip"),
+            "got: {result}"
+        );
+        assert!(result.ends_with(".zip"));
+    }
+
+    #[tokio::test]
+    async fn resolve_data_quoted_hex_literal() {
+        let mut data = std::collections::HashMap::new();
+        data.insert(
+            "MC_SLIM_SHA".into(),
+            DataEntry {
+                client: "'fccafccf8ad4ce6d9f008e786b48ff53172bf9de'".into(),
+                server: "'sha2'".into(),
+            },
+        );
+        let libs = std::path::PathBuf::from("/x/libraries");
+        let result = resolve_data("MC_SLIM_SHA", &data, "client", &libs, b"", "/cache")
+            .await
+            .unwrap();
+        assert_eq!(result, "fccafccf8ad4ce6d9f008e786b48ff53172bf9de");
+    }
+
+    #[tokio::test]
+    async fn resolve_reserved_root_and_installer_and_minecraft_jar() {
+        let libs = std::path::PathBuf::from("/x/libraries");
+        assert_eq!(
+            resolve_reserved("ROOT", &libs, "/inst.jar", "/cache", "/mc.jar"),
+            Some("/cache".into())
+        );
+        assert_eq!(
+            resolve_reserved("INSTALLER", &libs, "/inst.jar", "/cache", "/mc.jar"),
+            Some("/inst.jar".into())
+        );
+        assert_eq!(
+            resolve_reserved("MINECRAFT_JAR", &libs, "/inst.jar", "/cache", "/mc.jar"),
+            Some("/mc.jar".into())
+        );
+        assert_eq!(resolve_reserved("UNKNOWN", &libs, "/i", "/c", "/m"), None);
+    }
+
+    #[tokio::test]
+    async fn substitute_args_resolves_top_level_bracket_coord() {
+        use std::collections::HashMap;
+        let data: HashMap<String, DataEntry> = HashMap::new();
+        let libs = std::path::PathBuf::from("/x/libraries");
+        let raw = vec!["[de.oceanlabs.mcp:mcp_config:1.16.5-20210115.111550@zip]".into()];
+        let out = substitute_args(
+            &raw,
+            &data,
+            "client",
+            &libs,
+            b"",
+            "/inst.jar",
+            "/cache",
+            "/mc.jar",
+        )
+        .await
+        .unwrap();
+        assert_eq!(out.len(), 1);
+        assert!(
+            out[0].ends_with("mcp_config-1.16.5-20210115.111550.zip"),
+            "got: {}",
+            out[0]
+        );
+        assert!(
+            !out[0].contains('['),
+            "bracket should be resolved away: {}",
+            out[0]
+        );
+    }
+
+    #[tokio::test]
+    async fn maven_tree_extraction_refuses_zip_slip_entry() {
+        use std::io::Write;
+        // Handcraft an installer zip whose maven/ subtree carries a
+        // traversal entry alongside a legitimate one. Zip-building shape
+        // mirrors `mods::asset_local` tests (in-memory Cursor writer);
+        // the traversal-entry shape mirrors `worlds::zip`'s
+        // `extract_zip_rejects_path_traversal`.
+        let mut zw = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zw.start_file(
+            "maven/net/minecraftforge/forge/1.16.5/forge-1.16.5.jar",
+            opts,
+        )
+        .unwrap();
+        zw.write_all(b"legit").unwrap();
+        zw.start_file("maven/../../evil.txt", opts).unwrap();
+        zw.write_all(b"pwned").unwrap();
+        let installer_bytes = zw.finish().unwrap().into_inner();
+
+        // Nest libs_root two levels inside the tempdir so the `..` escape
+        // (were it to happen) lands inside the tempdir — observable by the
+        // assert below and cleaned up with it — rather than in %TEMP%.
+        let td = tempfile::tempdir().unwrap();
+        let libs_root = td.path().join("inner").join("libraries");
+        std::fs::create_dir_all(&libs_root).unwrap();
+
+        let r = extract_installer_maven_tree(&installer_bytes, &libs_root).await;
+        assert!(
+            matches!(r, Err(Error::ForgeInstallerCorrupted { .. })),
+            "expected ForgeInstallerCorrupted for zip-slip entry, got: {r:?}"
+        );
+        // The escape target MUST NOT exist outside libs_root
+        // (libs_root/../../evil.txt resolves to td/evil.txt).
+        assert!(!td.path().join("evil.txt").exists());
+        // The refusal is all-or-nothing: the write phase only runs after the
+        // whole archive is collected, so the legitimate entry collected
+        // before the poisoned one must not be flushed either.
+        let legit = libs_root.join("net/minecraftforge/forge/1.16.5/forge-1.16.5.jar");
+        assert!(!legit.exists());
+    }
+
+    #[tokio::test]
+    async fn maven_tree_extraction_writes_safe_entries() {
+        use std::io::Write;
+        // Companion regression guard (green both before and after the fix):
+        // proves the new traversal check does not over-reject the real
+        // Forge maven layout, and that non-maven entries stay ignored.
+        let mut zw = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        let opts = zip::write::SimpleFileOptions::default()
+            .compression_method(zip::CompressionMethod::Stored);
+        zw.start_file(
+            "maven/net/minecraftforge/forge/1.16.5/forge-1.16.5.jar",
+            opts,
+        )
+        .unwrap();
+        zw.write_all(b"legit").unwrap();
+        zw.start_file("install_profile.json", opts).unwrap();
+        zw.write_all(b"{}").unwrap();
+        let installer_bytes = zw.finish().unwrap().into_inner();
+
+        let td = tempfile::tempdir().unwrap();
+        let libs_root = td.path().join("libraries");
+        std::fs::create_dir_all(&libs_root).unwrap();
+
+        extract_installer_maven_tree(&installer_bytes, &libs_root)
+            .await
+            .unwrap();
+        let legit = libs_root.join("net/minecraftforge/forge/1.16.5/forge-1.16.5.jar");
+        assert_eq!(std::fs::read(&legit).unwrap(), b"legit");
+        assert!(!libs_root.join("install_profile.json").exists());
+    }
+}
+
+/// Public re-export so `installer::modern` can call the same helper.
+/// Phase 2 kept this private as an internal detail of `install`; modern
+/// era shares the exact same maven-tree extraction logic.
+pub async fn extract_installer_maven_tree_pub(
+    installer_bytes: &[u8],
+    libs_root: &std::path::Path,
+) -> Result<()> {
+    extract_installer_maven_tree(installer_bytes, libs_root).await
+}

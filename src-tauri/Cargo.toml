@@ -1,0 +1,238 @@
+[package]
+name = "lucerna"
+version = "0.29.0"
+description = "Lucerna - a clean, transparent open-source Minecraft launcher for Windows. No telemetry, no ad injection, no hidden processes, no bundled adware."
+authors = ["AntonBabchenko"]
+license = "GPL-3.0-or-later"
+edition = "2021"
+# Single binary: the launcher (`lucerna`, from src/main.rs). The dev-only IPC
+# bindings regen is a flag on this same binary — `cargo run -- --export-bindings`
+# (see `run()` in src/lib.rs) — not a second `[[bin]]`, because a second package
+# binary makes `tauri build` abort bundling on every platform.
+
+# See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
+
+[lib]
+# The `_lib` suffix may seem redundant but it is necessary
+# to make the lib name unique and wouldn't conflict with the bin name.
+# This seems to be only an issue on Windows, see https://github.com/rust-lang/cargo/issues/8519
+name = "lucerna_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+# Native file-picker dialog used by the modpack import dropzone (v0.5.0 sub-4).
+# JS side is `@tauri-apps/plugin-dialog`.
+tauri-plugin-dialog = "2"
+# Single-instance guard: a second launch of Lucerna focuses the running window
+# instead of starting a second process. Official Tauri plugin (same org/version
+# train as the others), MIT/Apache-2.0 from crates.io — passes cargo-deny with
+# no allowlist change. On Windows it uses a named pipe via the already-present
+# windows-sys; no new license class and effectively no new compiled bytes.
+tauri-plugin-single-instance = "2"
+# Copy a screenshot image to the OS clipboard (screenshots viewer, local-only
+# sharing). Official Tauri plugin, same version train as the others,
+# MIT/Apache-2.0 from crates.io — passes cargo-deny with no allowlist change.
+tauri-plugin-clipboard-manager = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# Mod descriptors (`META-INF/mods.toml`) are TOML. Already in the runtime tree
+# via tauri-utils / tauri-plugin-fs, so this declaration unifies an existing
+# version rather than adding a crate to the binary.
+toml = "1.1"
+specta-typescript = "0.0.12"
+specta = { version = "2.0.0-rc.25", default-features = false, features = ["function", "derive"] }
+tauri-specta = { version = "2.0.0-rc.25", features = ["derive", "typescript"] }
+thiserror = "2.0.18"
+sha1 = "0.11.0"
+hex = "0.4.3"
+reqwest = { version = "0.13.3", default-features = false, features = ["rustls", "json", "stream"] }
+futures-util = { version = "0.3.32", default-features = false, features = ["std"] }
+# `net` is required by the OAuth loopback listener and the consented-dial tier
+# (`network::consent`). `sync` is required by the AI translation pre-fill, whose
+# runner bounds provider concurrency with a `Semaphore` (unknown hosts get an
+# effectively unlimited throttle bucket, so the bound has to be ours). Both used
+# to arrive only through feature unification with reqwest/tauri; listing them
+# explicitly keeps a dependency change from silently breaking the build. Same
+# crate, no new transitive tree.
+tokio = { version = "1.52.3", features = ["fs", "io-util", "net", "process", "rt", "rt-multi-thread", "macros", "sync", "time"] }
+# The own-server port probe (`servers_runtime::port_probe`) BINDS a socket with
+# the JVM's options and never listens — std's `TcpListener::bind` always
+# listens, which makes Windows Firewall ask to let Lucerna accept connections.
+# cargo-deny justification: socket2 0.6.3 is already in the lock through tokio,
+# hyper-util and quinn (MIT OR Apache-2.0, rust-lang owned); declaring it adds no
+# package and no license class. Confined to that one file by
+# `tests/structural_consented_dial.rs`, since a `Socket` can also dial.
+socket2 = "0.6"
+# url 2.5: RFC 3986 URL parsing for the host-allowlist check on mrpack downloads[]
+url = "2.5"
+uuid = { version = "1.23.1", features = ["v4"] }
+# Offline ASCII transliteration for instance/server directory names (Rust port
+# of Text::Unidecode). Pure lookup tables, no transitive deps, no network. The
+# alternative was a translation API call on the instance-create path, which both
+# offline-first play and the no-hidden-network-calls rule forbid. See
+# `naming::derive_base`. cargo-deny justification recorded in the PR description.
+deunicode = "1"
+# md5 verification of ATLauncher-supplied mod digests (RustCrypto `Digest`,
+# same trait family as `sha1`). Integrity-matching only — never a security decision.
+md-5 = "0.11.0"
+# 9.x: every older release was yanked (zip-rs/zip2#1075). Not `deflate`, which
+# in 9.x adds the zlib-rs backend: these two keep the miniz_oxide backend that
+# `flate2` below already brings, as 2.x's `deflate` did.
+zip = { version = "9.0.4", default-features = false, features = ["deflate-flate2", "deflate-zopfli"] }
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+quick-xml = { version = "0.41", default-features = false, features = ["serialize"] }
+# NBT (de)serialization for the per-instance `servers.dat` saved-server list.
+# servers.dat is UNCOMPRESSED NBT, so fastnbt's from_bytes/to_bytes apply
+# directly (no gzip layer). Used only by the local-file `servers::` module.
+fastnbt = "2"
+async-recursion = "1.1.1"
+async-trait = "0.1.83"
+chrono = { version = "0.4.39", default-features = false, features = ["serde", "clock"] }
+# Pattern-matching for the crash log diagnoser (logs/diagnose). Already
+# present transitively via reqwest/tracing; promoting to direct adds
+# zero new compiled bytes — only declares the dep our module imports.
+regex = { version = "1.12", default-features = false, features = ["std", "perf"] }
+once_cell = "1.21"
+# No features here on purpose: the store is chosen PER TARGET in the tables
+# below, and the crate's mock store remains only for targets Lucerna does not
+# ship. Spec: superpowers/specs/2026-09-22-keyring-honesty-design.md.
+keyring = "3.6.2"
+# dunce 1.0: Windows-friendly path canonicalisation (no \\?\ prefix) for zip-slip protection
+dunce = "1.0"
+# v0.2.0 Slice B (revived as cluster C) — Microsoft authentication chain.
+# `keyring` and `hex` are already direct deps above and are reused here.
+base64 = "0.22"
+rand = "0.8"
+sha2 = "0.10"
+urlencoding = "2.1"
+# Render mod/modpack descriptions to safe HTML for the detail modals.
+# pulldown-cmark: Modrinth bodies are CommonMark. ammonia: allowlist HTML
+# sanitizer (used by crates.io itself) — the trust boundary for all
+# externally-authored HTML reaching the webview. Both MIT-licensed.
+pulldown-cmark = { version = "0.12", default-features = false, features = ["html"] }
+ammonia = "4"
+# In-app cosign keyless verification of the self-update installer (see
+# update::verify). Modular sigstore-rs crate; embedded offline trust root,
+# no network. cargo-deny justification: ~37 transitive crates, all the
+# RustCrypto + sigstore-rs subtree (der/spki/x509-cert/p256/sha2/rustls-pki),
+# largely overlapping the existing reqwest-rustls tree; no new license class.
+sigstore-verify = "0.8.0"
+# Read-only access to Modrinth App's profile metadata (game version, loader)
+# which lives only in its SQLite `app.db` (WAL mode — a hand-rolled parser
+# would read stale frames, so a real driver is required). Opened
+# SQLITE_OPEN_READ_ONLY by the Modrinth import reader. cargo-deny
+# justification: rusqlite is mature and widely used; `bundled` compiles
+# SQLite from vendored C source (CI runners have a C toolchain), so there is
+# no system-sqlite dependency. License MIT. 0.41 is the first release whose
+# `libsqlite3-sys` (0.39) bundles SQLite 3.54, the fix for RUSTSEC-2026-0459
+# (a crafted `app.db` + `-wal` pair could make queries return uninitialized
+# memory); it needs Rust 1.89, and CI builds on stable. default-features=false
+# drops the two defaults we do not use: the prepared-statement cache (pulls in
+# `hashlink`; the reader calls `prepare`, never `prepare_cached`) and the
+# wasm32-unknown-unknown FFI crate (`sqlite-wasm-rs`).
+rusqlite = { version = "0.41", default-features = false, features = ["bundled"] }
+russh = { version = "0.61.2", default-features = false, features = ["aws-lc-rs", "flate2"] }
+russh-sftp = "2.3.0"
+# Screenshot viewer: decode PNG + downscale to cached JPEG thumbnails/previews
+# (thumb::render_data_url). Desktop shortcuts: encode an instance's picture as a
+# multi-size ICO (shortcuts::icon). default-features=false keeps only PNG decode,
+# JPEG encode and ICO — the only formats we touch — to minimise the transitive
+# dep surface. `ico = ["bmp", "png"]`, both internal, so it adds no new crate.
+# cargo-deny justification: MIT/Apache-2.0; pure-Rust codecs, no system libs.
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "ico"] }
+# Move deleted screenshots and removed folder packs to the OS recycle bin
+# (reversible) instead of unlink. Called only from `platform::recycle_bin`
+# (structural_no_raw_spawn.rs), which on macOS selects NSFileManager: the
+# crate's default spawns `osascript` to ask Finder. cargo-deny justification:
+# `trash` is MIT/Apache-2.0; on Windows it reaches the shell APIs through the
+# `windows` crate (0.56, MIT/Apache-2.0) — no new license class.
+trash = "5"
+
+# Windows-only: WaitForInputIdle to detect when the spawned MC process has
+# created its window before we hide the launcher to the tray. Used from
+# `platform::wait_for_window_ready` (cfg(windows)); the crate is absent on
+# the Linux/macOS builds so the lib compiles there too.
+#
+# `Win32_Globalization` (GetACP + WideCharToMultiByte) backs
+# `platform::path_launchable`: the Windows JVM launcher decodes argv through the
+# system ANSI code page, so we ask Windows itself whether an instance path
+# survives that conversion instead of guessing. Feature flag on a crate already
+# in the tree — no new dependency and no new license class.
+[target.'cfg(windows)'.dependencies]
+# The Windows Credential Manager — unchanged behaviour, now declared per target.
+keyring = { version = "3.6.2", features = ["windows-native"] }
+# `Win32_Networking_WinSock`: `setsockopt(SO_EXCLUSIVEADDRUSE)` for the port
+# probe, which socket2 does not expose. A feature on a crate already declared.
+windows-sys = { version = "0.59", features = ["Win32_System_Threading", "Win32_Foundation", "Win32_System_SystemInformation", "Win32_System_Registry", "Win32_Storage_FileSystem", "Win32_Globalization", "Win32_Networking_WinSock"] }
+# Windows `.lnk` writing for desktop launch shortcuts (`shortcuts::create`).
+# Pure Rust, in-process. The alternatives were hand-written IShellLink COM
+# vtable calls through windows-sys (raw bindings make COM painful, and the
+# ergonomic `windows` crate is a far larger dep), or shelling out to
+# powershell's WScript.Shell — and a launcher whose selling point is "no hidden
+# processes" should not spawn a shell to write a file that has a pure-Rust
+# answer. cargo-deny justification: MIT; its three deps (bitflags, byteorder,
+# log) are already in the tree transitively, so no new license class and
+# effectively no new compiled bytes. The .lnk format is frozen (MS-SHLLINK),
+# which is why a crate last released in 2022 is the right kind of stable here.
+mslnk = "0.1.8"
+
+# Unix-only: POSIX kill(2) to terminate the Minecraft JVM on Linux/macOS.
+# (Windows terminates the process tree via the `process::` taskkill
+# chokepoint; the Unix signal path lives in `platform::`.) cargo-deny
+# justification: `libc` is a foundational, ubiquitous crate already present
+# transitively via tokio/reqwest — promoting it to a direct unix-only dep
+# adds zero new compiled bytes and no new license class (MIT OR Apache-2.0).
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+# The OS keyring per platform. macOS: the login Keychain via security-framework
+# (already in the lock through rustls-native-certs). Linux: the freedesktop
+# Secret Service over D-Bus, synchronous, secrets encrypted on the bus with
+# pure-Rust crypto; `dbus-secret-service` links libdbus-1 through the `dbus`
+# crate the lock already carries (tao's default feature), so nothing new is
+# needed at build or run time. Not keyutils (a session keyring that dies at
+# logout). cargo-deny justification — compiled on Linux only: dbus-secret-service
+# (MIT OR Apache-2.0), num / num-complex / num-rational / num-iter (MIT OR
+# Apache-2.0), and second majors of aes 0.8 / cbc 0.1 / cipher 0.4 / inout 0.1 /
+# hkdf 0.12 / hmac 0.12 / block-padding 0.3 beside the lock's newer ones
+# (multiple-versions = "warn"). Lock-only, never built for a target Lucerna
+# ships (`cargo tree --target all -i <crate>` prints nothing): secret-service 4
+# + zbus 4 (zbus_macros, zbus_names, zvariant*, xdg-home, nix 0.29,
+# static_assertions), pulled into the lock by keyring's weak feature
+# `secret-service?/crypto-rust` (a known Cargo limitation, rust-lang/cargo#10801),
+# and security-framework 2 + core-foundation 0.9, keyring's iOS pair of the
+# macOS 3.x — all MIT or MIT OR Apache-2.0.
+[target.'cfg(target_os = "macos")'.dependencies]
+keyring = { version = "3.6.2", features = ["apple-native"] }
+
+[target.'cfg(target_os = "linux")'.dependencies]
+keyring = { version = "3.6.2", features = ["sync-secret-service", "crypto-rust"] }
+
+[dev-dependencies]
+tempfile = "3.27.0"
+tokio = { version = "1.52.3", features = ["full", "test-util"] }
+wiremock = "0.6.5"
+
+# Windows-only, tests only: creates real directory junctions so the link
+# handling in `content_root` is tested against what a Windows user (or XMCL's
+# shared resource-pack pool) actually has. std has no stable junction API
+# (`std::os::windows::fs::junction_point` is nightly) and a Windows symlink
+# needs a privilege CI may lack. cargo-deny: MIT; its only dependencies,
+# windows-sys (0.59–0.61) and scopeguard, are already in the lock.
+[target.'cfg(windows)'.dev-dependencies]
+junction = "2.1.0"
+
+[profile.dev]
+# Local disk is the bottleneck during test/dev builds on the maintainer's
+# machine, not CPU. The default `debug = 2` emits full variable/type debug info
+# (large .pdb and debug sections on Windows) that bloats the target dir and adds
+# disk writes on every link. `debug = 1` keeps line tables — panic backtraces
+# still resolve to file:line — while writing far less. The `test` profile
+# inherits this, so `cargo test` build artifacts shrink too.
+debug = 1
+

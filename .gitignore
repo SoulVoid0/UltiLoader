@@ -1,0 +1,101 @@
+# Rust / Cargo
+/target/
+# Ad-hoc isolated target dirs. The bindings-regen and structural-guard
+# procedures run `CARGO_TARGET_DIR=target-bindings` (also `target-wire`,
+# `target-guards`) so one build cannot fight another over the shared one.
+# Mirrored in `src-tauri/.gitignore` — those commands are run from both
+# directories, so the dir lands at whichever one was current.
+/target-*/
+**/*.rs.bk
+Cargo.lock.bak
+# Shared Cargo build directories. Nothing in this repo configures them — a
+# machine-level `~/.cargo/config.toml` may point `build.target-dir` here so
+# that every git worktree reuses one set of dependency artifacts instead of
+# keeping its own multi-GB `src-tauri/target/`. Harmless on machines that do
+# not set it; ignored so the (large, untracked) directories can never be staged
+# by a `git add -A` on machines that do. The wildcard also covers the
+# per-worktree variants (`.cargo-target-<worktree>/`) that such a config
+# produces — one of those reached a clone's object store via `git add -A`,
+# leaving ~900 MB of unreachable build artifacts behind.
+/.cargo-target*/
+
+# Tauri
+/src-tauri/target/
+/src-tauri/Cargo.lock.bak
+/src-tauri/gen/
+.tauri/
+
+# Frontend (Svelte 5 + SvelteKit + Vite)
+/node_modules/
+/dist/
+/build/
+/package/
+.vite/
+.svelte-kit/
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
+
+# Environments and secrets
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+KEYS.priv
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# Claude Code — personal-scope settings and agent worktrees. The worktree roots
+# hold full checkouts of this repository nested inside it, so without these
+# rules a `git add -A` at the root stages an entire second working tree — as
+# gitlinks while the checkout is intact, and as tens of thousands of duplicated
+# files once one loses its `.git` marker.
+.claude/settings.local.json
+/.claude-worktrees/
+.claude/worktrees/
+/.worktrees/
+
+# Logs and ephemera
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Superpowers brainstorm session artifacts (visual companion mockups)
+.superpowers/
+
+# Local-only feature-lifecycle artifacts (specs / plans / notes) — not published
+docs/superpowers/
+
+# Local-only roadmap / task tracker — kept out of the public repo by request
+docs/ROADMAP.md
+
+# Playwright artifacts
+test-results/
+playwright-report/
+tests-e2e/.auth/
+.claude/reviews/
+
+# Local-only logo/brand candidate exploration — not published
+brand/logo-candidates/
+
+# Coverage artifacts
+/coverage/
+/coverage-fe/
+/src-tauri/llvm-cov.json
+**/*.profraw
+
+# Build / debug junk (crash dumps, debug symbols, scratch clone)
+*.pdb
+*.stackdump
+/.clone/
